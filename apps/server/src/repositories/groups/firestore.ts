@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentData, type Transaction } from "firebase-admin/firestore";
 import { firestore } from "../../firebase/admin.js";
-import { assert, HttpError, id } from "../../utils.js";
+import { todayVN, assert, HttpError, id } from "../../utils.js";
 import { col, queueEvent, SCHEMA_VERSION, toIso, uniqueKeyId, writeActivity } from "../firestore/common.js";
 import { actorOf, usersByIds } from "../users/firestore.js";
 import { decodeCursor, encodeCursor, pageLimit } from "../paging.js";
@@ -260,6 +260,14 @@ export const firestoreGroups: GroupsRepository = {
     const uids = members.docs.map((m) => m.id).sort();
     const prefs = uids.length ? await firestore().getAll(...uids.map((uid) => prefsRef(gid, uid))) : [];
     return prefs.map((p) => prefsView(p.data()));
+  },
+
+  async liveTripsToday() {
+    // Two equality filters: served by single-field indexes, no composite index needed.
+    const snap = await col("groups").where("mode", "==", "LIVE").where("tripDate", "==", todayVN()).get();
+    return snap.docs
+      .filter((g) => g.get("currentPlanId") && g.get("leaderId"))
+      .map((g) => ({ id: g.id, trip_date: g.get("tripDate"), start_hour: g.get("startHour"), end_hour: g.get("endHour"), user_id: g.get("leaderId") }));
   },
 
   async setPreferences(gid, uid, patch) {

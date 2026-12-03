@@ -48,7 +48,7 @@ export async function membersView(groupId: string) {
 export async function wishlistRows(groupId: string, q: Queryable = db) {
   return (
     await q.query(
-      "SELECT p.* FROM places p JOIN wishlist_items w ON w.place_id=p.id WHERE w.group_id=$1 ORDER BY w.created_at,w.id",
+      "SELECT p.* FROM places p JOIN wishlist_items w ON w.place_id=p.id WHERE w.group_id=$1 ORDER BY date_trunc('milliseconds', w.created_at),w.place_id",
       [groupId],
     )
   ).rows;

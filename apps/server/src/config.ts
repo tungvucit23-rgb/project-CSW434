@@ -23,7 +23,7 @@ function secret() {
  * Empty (default) keeps the legacy SQL backend for everything. Domains are added
  * one PR at a time; an unknown name fails fast instead of silently using SQL.
  */
-export const FIRESTORE_DOMAINS = ["catalogue"] as const;
+export const FIRESTORE_DOMAINS = ["catalogue", "core"] as const;
 export type FirestoreDomain = (typeof FIRESTORE_DOMAINS)[number];
 function firestoreDomains(): ReadonlySet<FirestoreDomain> {
   const raw = (process.env.FIRESTORE_DOMAINS || "")
@@ -37,7 +37,14 @@ function firestoreDomains(): ReadonlySet<FirestoreDomain> {
     throw new Error(
       `FIRESTORE_DOMAINS has unsupported value(s): ${unknown.join(", ")}. Supported: ${FIRESTORE_DOMAINS.join(", ")}`,
     );
-  return new Set(raw as FirestoreDomain[]);
+  const domains = new Set(raw as FirestoreDomain[]);
+  // `core` = groups, members, collaboration, plans, voting, weather and AI audit (one cutover).
+  // Its documents reference places and Firebase user IDs, so it needs both of those.
+  if (domains.has("core") && !domains.has("catalogue"))
+    throw new Error("FIRESTORE_DOMAINS=core also needs catalogue (use catalogue,core).");
+  if (domains.has("core") && (process.env.AUTH_PROVIDER || "legacy").trim() !== "firebase")
+    throw new Error("FIRESTORE_DOMAINS=core needs AUTH_PROVIDER=firebase (user profiles live in Firestore).");
+  return domains;
 }
 
 /**

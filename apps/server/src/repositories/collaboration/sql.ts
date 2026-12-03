@@ -23,7 +23,7 @@ async function commentSubject(target: CommentTarget) {
 async function wishlistView(gid: string) {
   return (
     await db.query(
-      "SELECT p.*,w.note AS wishlist_note FROM places p JOIN wishlist_items w ON w.place_id=p.id WHERE w.group_id=$1 ORDER BY w.created_at,w.id",
+      "SELECT p.*,w.note AS wishlist_note FROM places p JOIN wishlist_items w ON w.place_id=p.id WHERE w.group_id=$1 ORDER BY date_trunc('milliseconds', w.created_at),w.place_id",
       [gid],
     )
   ).rows.map((p) => ({ ...placeView(p), note: p.wishlist_note ?? "" }));

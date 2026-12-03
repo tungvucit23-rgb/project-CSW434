@@ -15,6 +15,8 @@ export type GroupDto = {
   mode: "DEMO" | "LIVE";
   revision: number;
 };
+/** Worker input: SQL row field names, kept for the existing worker code. */
+export type LiveTrip = { id: string; trip_date: string; start_hour: number; end_hour: number; user_id: string };
 export type MemberDto = { id: string; name: string; email: string; avatarColor: string; role: "LEADER" | "MEMBER" };
 export type PreferencesDto = {
   categories: string[];
@@ -67,5 +69,7 @@ export interface GroupsRepository {
   getPreferences(groupId: string, uid: string): Promise<PreferencesDto>;
   /** Preferences of all ACTIVE members ordered by user ID (planning and discovery input; no membership check). */
   activePreferences(groupId: string): Promise<PreferencesDto[]>;
+  /** LIVE groups travelling today (Vietnam date) with an approved plan, and their leader (weather worker). */
+  liveTripsToday(): Promise<LiveTrip[]>;
   setPreferences(groupId: string, uid: string, patch: PreferencesPatch): Promise<{ preferences: PreferencesDto; activity: ActivityItem }>;
 }

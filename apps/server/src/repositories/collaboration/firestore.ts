@@ -268,3 +268,14 @@ export async function notifyGroupFs(gid: string, n: { title: string; message: st
     });
   }, TX);
 }
+
+/** A standalone activity entry with its event (e.g. "proposal unavailable" after a rain alert). */
+export async function recordActivityFs(gid: string, actorId: string | null, action: string, message: string) {
+  const users = actorId ? await usersByIds([actorId]) : new Map();
+  return firestore().runTransaction(async (tx) => {
+    const now = Timestamp.now();
+    const activity = writeActivity(tx, gid, { actor: actorOf(actorId ? users.get(actorId) : undefined), action, message }, now);
+    queueEvent(tx, { eventName: "activity:created", groupId: gid, entityId: activity.id }, now);
+    return activity;
+  });
+}

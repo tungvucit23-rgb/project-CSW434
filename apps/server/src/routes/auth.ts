@@ -1,8 +1,7 @@
+import { profiles } from "../repositories/index.js";
 import { Router } from "express";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
-import { db, one } from "../db.js";
-import { userView } from "../auth.js";
 import { accounts } from "../accounts.js";
 import { assert, route } from "../utils.js";
 
@@ -64,9 +63,9 @@ publicAuthRoutes.post(
 authRoutes.get(
   "/auth/me",
   route(async (req, res) => {
-    const u = await one<any>("SELECT * FROM users WHERE id=$1", [req.userId]);
+    const u = await profiles().get(req.userId);
     assert(u, 401, "Tài khoản không còn tồn tại.");
-    res.json(userView(u));
+    res.json(u);
   }),
 );
 authRoutes.patch(
@@ -81,14 +80,9 @@ authRoutes.patch(
           .optional(),
       })
       .parse(req.body);
-    const row = (
-      await db.query(
-        "UPDATE users SET name=$1,avatar_color=COALESCE($2,avatar_color),updated_at=now() WHERE id=$3 RETURNING *",
-        [body.name, body.avatarColor || null, req.userId],
-      )
-    ).rows[0];
-    assert(row, 404, "Không tìm thấy tài khoản.");
-    res.json(userView(row));
+    const user = await profiles().update(req.userId, body);
+    assert(user, 404, "Không tìm thấy tài khoản.");
+    res.json(user);
   }),
 );
 authRoutes.post(

@@ -4,7 +4,7 @@ import { db, one } from "./db.js";
 import { signToken, userView, verifyToken } from "./auth.js";
 import { firebaseApp } from "./firebase/admin.js";
 import { identity } from "./firebase/identity.js";
-import { ensureProfile, setProfileName } from "./repositories/users/sql.js";
+import { profiles } from "./repositories/index.js";
 import { assert, hashPassword, HttpError, id, verifyPassword } from "./utils.js";
 
 /** Response shapes are fixed by the API contract: AuthResult and ActionResult. */
@@ -33,9 +33,9 @@ const assertNewPassword = (current: string, next: string) =>
   assert(current !== next, 400, "Mật khẩu mới cần khác mật khẩu hiện tại.", "VALIDATION_ERROR");
 async function demoUser(persona: string) {
   assert(config.allowDemo, 403, "Đăng nhập DEMO đã tắt.");
-  const user = await one<any>("SELECT * FROM users WHERE id=$1", [`demo-${persona}`]);
+  const user = await profiles().get(`demo-${persona}`);
   assert(user, 404, "Chưa nạp dữ liệu DEMO.");
-  return user;
+  return user!;
 }
 
 /** Current behaviour: HS256 JWT + scrypt hashes in SQL. */
@@ -64,7 +64,7 @@ export const legacyAccounts: Accounts = {
   },
   async demo(persona) {
     const user = await demoUser(persona);
-    return { token: signToken(user.id), user: userView(user) };
+    return { token: signToken(user.id), user };
   },
   async forgotPassword() {
     // There is no email service for legacy accounts; say so instead of pretending.
@@ -98,19 +98,19 @@ export const firebaseAccounts: Accounts = {
   async register(data) {
     assertNotDemo(data.email);
     // Refuse before creating a Firebase account if a legacy SQL account owns this email (C11).
-    assert(!(await one("SELECT id FROM users WHERE email=$1", [data.email])), 409, "Email đã được sử dụng.", "EMAIL_EXISTS");
+    assert(!(await profiles().emailTaken(data.email)), 409, "Email đã được sử dụng.", "EMAIL_EXISTS");
     const created = await identity.signUp(data.email, data.password);
     await getAuth(firebaseApp()).updateUser(created.localId, { displayName: data.name });
     const token = await verifyToken(created.idToken);
-    await ensureProfile({ ...token, name: data.name });
-    const user = await setProfileName(token.uid, data.name);
-    return { token: created.idToken, user: userView(user) };
+    await profiles().ensure({ ...token, name: data.name });
+    const user = await profiles().update(token.uid, { name: data.name });
+    return { token: created.idToken, user: user! };
   },
   async login(data) {
     assert(!data.email.endsWith(DEMO_DOMAIN), 401, "Email hoặc mật khẩu không đúng.");
     const signed = await identity.signInWithPassword(data.email, data.password);
     const token = await verifyToken(signed.idToken);
-    return { token: signed.idToken, user: userView(await ensureProfile(token)) };
+    return { token: signed.idToken, user: await profiles().ensure(token) };
   },
   async demo(persona) {
     // Custom tokens need signing credentials; allowed only against the Auth emulator.
@@ -122,7 +122,7 @@ export const firebaseAccounts: Accounts = {
     const user = await demoUser(persona);
     const custom = await getAuth(firebaseApp()).createCustomToken(user.id);
     const signed = await identity.signInWithCustomToken(custom);
-    return { token: signed.idToken, user: userView(user) };
+    return { token: signed.idToken, user };
   },
   async forgotPassword(email) {
     if (!email.endsWith(DEMO_DOMAIN)) await identity.sendPasswordReset(email);

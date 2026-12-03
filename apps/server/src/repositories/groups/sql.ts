@@ -113,6 +113,12 @@ export const sqlGroups: GroupsRepository = {
   async activePreferences(gid) {
     return (await db.query("SELECT preferences FROM group_members WHERE group_id=$1 AND status='ACTIVE' ORDER BY user_id", [gid])).rows.map((r) => prefsView(r.preferences));
   },
+  async liveTripsToday() {
+    return (
+      await db.query(`SELECT g.id,g.trip_date,g.start_hour,g.end_hour,m.user_id FROM groups g JOIN group_members m ON m.group_id=g.id AND m.role='LEADER' AND m.status='ACTIVE'
+    WHERE g.mode='LIVE' AND g.current_plan_id IS NOT NULL AND g.trip_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`)
+    ).rows;
+  },
   async setPreferences(gid, uid, body) {
     const group = await membership(gid, uid);
     const allowed = (await db.query("SELECT DISTINCT category FROM places WHERE city_id=$1", [group.city_id])).rows.map((p) => p.category);

@@ -3,12 +3,12 @@ import { Server } from "socket.io";
 import { z } from "zod";
 import { app, validateCommentTarget } from "./app.js";
 import { config } from "./config.js";
-import { db, one } from "./db.js";
+import { db } from "./db.js";
 import { seed } from "./seed.js";
 import { ensureKnownProfile, membership, verifyToken } from "./auth.js";
 import { attachEvents } from "./events.js";
 import { startWorker } from "./services.js";
-import { usesFirestore, usesFirestoreCore } from "./repositories/index.js";
+import { profiles, usesFirestore, usesFirestoreCore } from "./repositories/index.js";
 import { startOutboxPublisher } from "./realtime/outbox.js";
 import { firebaseApp } from "./firebase/admin.js";
 
@@ -28,8 +28,7 @@ io.use(async (socket, next) => {
   try {
     const token = await verifyToken(String(socket.handshake.auth?.token || ""));
     await ensureKnownProfile(token);
-    if (!(await one("SELECT id FROM users WHERE id=$1", [token.uid])))
-      throw new Error();
+    if (!(await profiles().get(token.uid))) throw new Error();
     socket.data.userId = token.uid;
     socket.data.expiresAt = token.expiresAt;
     next();
@@ -82,7 +81,7 @@ io.on("connection", (socket) => {
         .parse(payload);
       await validateCommentTarget(body.groupId, uid, body);
       if (!socket.rooms.has(`group:${body.groupId}`)) return;
-      const user = await one<any>("SELECT name FROM users WHERE id=$1", [uid]);
+      const user = (await profiles().get(uid))!;
       socket
         .to(`group:${body.groupId}`)
         .emit("comment:typing", {

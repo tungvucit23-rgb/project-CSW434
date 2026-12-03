@@ -1,5 +1,4 @@
-import { one } from "./db.js";
-import { weatherStore } from "./repositories/index.js";
+import { catalogue, weatherStore } from "./repositories/index.js";
 import { config } from "./config.js";
 import { atHour, dateOnly } from "./utils.js";
 import {
@@ -388,9 +387,7 @@ export async function getWeather(
   }
   const city =
     location ||
-    (await one<any>("SELECT latitude,longitude FROM cities WHERE id=$1", [
-      group.city_id,
-    ]));
+    (await catalogue().listCities()).find((c) => c.id === group.city_id)!;
   const sources = await Promise.all(
     PROVIDERS.map((p) => source(p, city.latitude, city.longitude, date)),
   );

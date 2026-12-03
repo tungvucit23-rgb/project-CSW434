@@ -39,8 +39,9 @@ export async function publishOutboxOnce(emitter: Emitter = socketEmitter, owner:
       continue;
     }
     try {
-      const payload = { ...(claimed.payload ?? {}), entityId: claimed.entityId ?? null };
-      if (claimed.userId) emitter.user(claimed.userId, claimed.eventName, { ...payload, groupId: claimed.groupId ?? null });
+      // The app routes every realtime event by payload.groupId (ApiDataAdapter), as with SQL emits.
+      const payload = { ...(claimed.payload ?? {}), entityId: claimed.entityId ?? null, groupId: claimed.groupId ?? null };
+      if (claimed.userId) emitter.user(claimed.userId, claimed.eventName, payload);
       else if (claimed.groupId) emitter.group(claimed.groupId, claimed.eventName, payload);
       await candidate.ref.update({ status: "DONE", leaseOwner: null, leaseUntil: null, updatedAt: Timestamp.now() });
       result.published++;

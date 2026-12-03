@@ -5,7 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { one } from "./db.js";
 import { HttpError } from "./utils.js";
 import { firebaseApp } from "./firebase/admin.js";
-import { ensureProfile } from "./repositories/users/sql.js";
+import { catalogue, groups, profiles, usesFirestoreCore } from "./repositories/index.js";
 declare global {
   namespace Express {
     interface Request {
@@ -59,7 +59,7 @@ export async function verifyToken(token: string): Promise<VerifiedToken> {
 const knownProfiles = new Set<string>();
 export async function ensureKnownProfile(token: VerifiedToken) {
   if (config.authProvider === "legacy" || knownProfiles.has(token.uid)) return;
-  await ensureProfile(token);
+  await profiles().ensure(token);
   if (knownProfiles.size > 10_000) knownProfiles.clear();
   knownProfiles.add(token.uid);
 }
@@ -82,11 +82,38 @@ export async function auth(req: Request, _res: Response, next: NextFunction) {
     next(error);
   }
 }
+/**
+ * Group row of an ACTIVE member (404 otherwise; 403 LEADER_REQUIRED when `leader`).
+ * Returns the SQL row shape the planner, weather and discovery code consume; under `core`
+ * the Firestore group is mapped to the same shape.
+ */
 export async function membership(
   groupId: string,
   userId: string,
   leader = false,
 ) {
+  if (usesFirestoreCore()) {
+    const g = await groups().getForMember(groupId, userId, leader);
+    const city = (await catalogue().listCities()).find((c) => c.id === g.cityId);
+    return {
+      id: g.id,
+      name: g.name,
+      city_id: g.cityId,
+      city_name: g.cityName,
+      latitude: city?.latitude,
+      longitude: city?.longitude,
+      trip_date: g.tripDate,
+      start_hour: g.startHour,
+      end_hour: g.endHour,
+      budget_per_person_vnd: g.budgetPerPersonVnd,
+      invite_code: g.inviteCode,
+      current_plan_id: g.currentPlanId,
+      mode: g.mode,
+      revision: g.revision,
+      member_count: g.memberCount,
+      role: g.role,
+    } as any;
+  }
   const row = await one<any>(
     `SELECT g.*,c.name AS city_name,c.latitude,c.longitude,m.role FROM groups g
  JOIN cities c ON c.id=g.city_id JOIN group_members m ON m.group_id=g.id AND m.status='ACTIVE'

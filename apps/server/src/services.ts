@@ -1,4 +1,3 @@
-import { db, one } from "./db.js";
 import { config } from "./config.js";
 import { membership } from "./auth.js";
 import {
@@ -26,7 +25,8 @@ import {
 import { makeProposal, minuteOf } from "./planner.js";
 import { planningPlace } from './travel-facts.js';
 import { placeView } from './places.js';
-import { catalogue, collaboration, groups, plans, weatherStore } from "./repositories/index.js";
+import { catalogue, collaboration, groups, plans, usesFirestoreCore, weatherStore } from "./repositories/index.js";
+import { notifyGroupFs, recordActivityFs } from "./repositories/collaboration/firestore.js";
 import { REPORT } from "./repositories/weather/types.js";
 
 export function validateMode(group: any, mode: "demo" | "live") {
@@ -38,6 +38,15 @@ export function validateMode(group: any, mode: "demo" | "live") {
 }
 export { planConstraints, sameConstraints } from "./repositories/plans/constraints.js";
 import { planConstraints } from "./repositories/plans/constraints.js";
+/** Group notification on the active backend (Firestore: fan-out + outbox in one transaction). */
+async function notify(groupId: string, title: string, message: string, type: string, planId: string | null = null, alertId: string | null = null) {
+  if (usesFirestoreCore()) return notifyGroupFs(groupId, { title, message, type, planId, alertId });
+  return notifyGroup(groupId, title, message, type, planId, alertId);
+}
+async function logActivity(groupId: string, actorId: string | null, action: string, message: string) {
+  if (usesFirestoreCore()) return recordActivityFs(groupId, actorId, action, message);
+  return activity(groupId, actorId, action, message);
+}
 export async function generatePlan(
   groupId: string,
   userId: string,
@@ -152,7 +161,7 @@ export async function generatePlan(
     emitGroup(groupId, "activity:created", log);
   }
   if (!options?.skipNotify)
-    await notifyGroup(
+    await notify(
       groupId,
       "Phương án cần biểu quyết",
       `${mode === "demo" ? "DEMO — " : ""}Một phương án lịch mới đang chờ ý kiến của nhóm.`,
@@ -181,7 +190,7 @@ export async function vote(
       emitGroup(groupId, "plan:applied", { planId });
       emitGroup(groupId, "group:updated", {});
     }
-    await notifyGroup(
+    await notify(
       groupId,
       "Đã chốt lịch",
       "Đa số thành viên đồng ý. Lịch chung đã được cập nhật.",
@@ -217,11 +226,8 @@ export async function checkWeather(
   let now = new Date(),
     target = items.find((i) => new Date(i.starts_at) > now);
   if (forceDemo) {
-    const outdoors = await db.query(
-      "SELECT id FROM places WHERE environment=$1",
-      ["OUTDOOR"],
-    );
-    const outdoorSet = new Set(outdoors.rows.map((p) => p.id));
+    const itemPlaces = await Promise.all([...new Set(items.map((i) => i.place_id))].map((pid) => catalogue().getPlace(pid)));
+    const outdoorSet = new Set(itemPlaces.filter((p) => p?.environment === "OUTDOOR").map((p) => p!.id));
     target =
       items.find((i, index) => index > 0 && outdoorSet.has(i.place_id)) ||
       items.find((i) => outdoorSet.has(i.place_id));
@@ -259,9 +265,7 @@ export async function checkWeather(
   let alert: any = null,
     proposal: any = null;
   if (!target) return { weather: bundle.summary, alert, proposal };
-  const p = await one<any>("SELECT * FROM places WHERE id=$1", [
-    target.place_id,
-  ]);
+  const p = (await catalogue().getPlace(target.place_id))!;
   const minutesAhead =
     (new Date(target.starts_at).getTime() - now.getTime()) / 60000;
   const slot = slotAt(bundle, new Date(target.starts_at));
@@ -328,14 +332,12 @@ export async function checkWeather(
       };
     const row = once.alert;
     // A member may request a check; proposal generation is performed on behalf of the actual leader.
-    const leader = await one<any>(
-      "SELECT user_id FROM group_members WHERE group_id=$1 AND role='LEADER' AND status='ACTIVE'",
-      [groupId],
-    );
+    const leaderId = (await groups().members(groupId)).find((m) => m.role === "LEADER")?.id;
+    assert(leaderId, 409, "Nhóm chưa có trưởng nhóm đang hoạt động.");
     try {
       proposal = await generatePlan(
         groupId,
-        leader.user_id,
+        leaderId!,
         mode,
         "RAIN_CHANGE",
         bundle,
@@ -353,7 +355,7 @@ export async function checkWeather(
       await weatherStore().setAlertProposal(groupId, alertId, proposal.id);
       row.planId = proposal.id;
     } catch (error) {
-      await activity(
+      await logActivity(
         groupId,
         null,
         "PROPOSAL_UNAVAILABLE",
@@ -362,7 +364,7 @@ export async function checkWeather(
     }
     alert = row;
     if (weatherStore().kind === "sql") emitGroup(groupId, "alert:created", { alert });
-    await notifyGroup(
+    await notify(
       groupId,
       "Cân nhắc điều chỉnh lịch",
       message,
@@ -511,16 +513,13 @@ export async function workerTick(
   } catch (error) {
     failures.push({ step: "expire", error: workerErrorLabel(error) });
   }
-  let groups: any[] = [];
+  let trips: any[] = [];
   try {
-    groups = (
-      await db.query(`SELECT g.*,m.user_id FROM groups g JOIN group_members m ON m.group_id=g.id AND m.role='LEADER' AND m.status='ACTIVE'
-    WHERE g.mode='LIVE' AND g.current_plan_id IS NOT NULL AND g.trip_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`)
-    ).rows;
+    trips = await groups().liveTripsToday();
   } catch (error) {
     failures.push({ step: "list-groups", error: workerErrorLabel(error) });
   }
-  for (const g of groups) {
+  for (const g of trips) {
     const hour = minuteOf(dateOnly(g.trip_date), now) / 60;
     if (hour < g.start_hour - 1 || hour > g.end_hour) continue;
     try {
@@ -538,5 +537,5 @@ export async function workerTick(
     console.warn(
       `Worker: bước ${f.step}${f.groupId ? ` nhóm ${f.groupId}` : ""} lỗi (${f.error}); sẽ thử lại ở chu kỳ tiếp theo.`,
     );
-  return { checkedGroups: groups.length, failures, skipped: false as const };
+  return { checkedGroups: trips.length, failures, skipped: false as const };
 }

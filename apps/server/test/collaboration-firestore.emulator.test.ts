@@ -193,7 +193,7 @@ test("outbox publisher: emits each event once, honours leases, backs off and dea
   const r1 = await publishOutboxOnce(first.emitter);
   assert.ok(r1.published > 0);
   assert.ok(first.sent.some((s) => s.to === `user:u-a` && s.event === "notification:created" && s.payload.groupId === gid));
-  assert.ok(first.sent.some((s) => s.to === gid && s.event === "wishlist:updated"));
+  assert.ok(first.sent.some((s) => s.to === gid && s.event === "wishlist:updated" && s.payload.groupId === gid), "group events carry groupId (the app routes by it)");
   await drain();
   assert.equal((await fs().collection("outbox").where("status", "in", ["PENDING", "PROCESSING"]).get()).size, 0);
   assert.equal((await publishOutboxOnce(recorder().emitter)).published, 0, "nothing is emitted twice");
