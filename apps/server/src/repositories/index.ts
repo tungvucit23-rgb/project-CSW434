@@ -5,6 +5,8 @@ import type { CatalogueRepository } from "./catalogue/types.js";
 import { sqlGroups } from "./groups/sql.js";
 import type { GroupsRepository } from "./groups/types.js";
 import { sqlCollaboration } from "./collaboration/sql.js";
+import { sqlWeather } from "./weather/sql.js";
+import type { WeatherRepository } from "./weather/types.js";
 import type { CollaborationRepository } from "./collaboration/types.js";
 
 /**
@@ -27,3 +29,5 @@ export const groups = (): GroupsRepository => sqlGroups;
 export const collaboration = (): CollaborationRepository => sqlCollaboration;
 /** True once the `core` domain (groups + collaboration + voting) runs on Firestore. */
 export const usesFirestoreCore = () => false;
+/** Weather storage; joins the `core` switch (its alerts and notifications live under groups). */
+export const weatherStore = (): WeatherRepository => sqlWeather;

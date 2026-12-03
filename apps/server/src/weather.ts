@@ -1,6 +1,7 @@
-import { db, one } from "./db.js";
+import { one } from "./db.js";
+import { weatherStore } from "./repositories/index.js";
 import { config } from "./config.js";
-import { atHour, dateOnly, id, iso, json } from "./utils.js";
+import { atHour, dateOnly } from "./utils.js";
 import {
   fromTomorrow,
   fromWeatherApi,
@@ -93,35 +94,6 @@ async function fetchJson(url: URL | string) {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json() as Promise<any>;
 }
-async function reserveQuota(provider: Provider) {
-  return db.transaction(async (tx) => {
-    // Serialize quota reservations across workers using a row lock on the city record.
-    await tx.query("SELECT id FROM cities WHERE id=$1 FOR UPDATE", ["dalat"]);
-    const limits =
-      provider === "Tomorrow.io"
-        ? { hour: 20, day: 450, month: 12000 }
-        : provider === "WeatherAPI"
-          ? { hour: 500, day: 3000, month: 90000 }
-          : { hour: 800, day: 9500, month: 280000 };
-    const row = await one<any>(
-      `SELECT count(*) FILTER(WHERE requested_at>now()-interval '1 hour') AS hour,
-      count(*) FILTER(WHERE requested_at>now()-interval '1 day') AS day,count(*) AS month
-      FROM provider_request_log WHERE provider=$1 AND requested_at>now()-interval '31 days'`,
-      [provider],
-      tx,
-    );
-    if (
-      Number(row.hour) >= limits.hour ||
-      Number(row.day) >= limits.day ||
-      Number(row.month) >= limits.month
-    )
-      return false;
-    await tx.query("INSERT INTO provider_request_log(provider) VALUES($1)", [
-      provider,
-    ]);
-    return true;
-  });
-}
 export function normalizeOpenMeteo(raw: any): HourForecast[] {
   const h = raw?.hourly;
   if (!Array.isArray(h?.time)) return [];
@@ -205,25 +177,22 @@ async function source(
         snapshotId: null,
         message: "Chưa cấu hình API key; không có dữ liệu thay thế.",
       } as ProviderResult;
-    const cached = await one<any>(
-      "SELECT * FROM weather_snapshots WHERE provider=$1 AND latitude=$2 AND longitude=$3 AND demo_run_id IS NULL ORDER BY fetched_at DESC LIMIT 1",
-      [provider, lat, lon],
-    );
+    const cached = await weatherStore().latestSnapshot(provider, lat, lon);
     if (
       cached &&
-      Date.now() - new Date(cached.fetched_at).getTime() <
+      Date.now() - new Date(cached.fetchedAt).getTime() <
         config.cacheMinutes * 60000
     )
       return {
         provider,
         status: "OK",
-        fetchedAt: iso(cached.fetched_at),
-        hours: cached.normalized_forecast,
+        fetchedAt: cached.fetchedAt,
+        hours: cached.hours,
         snapshotId: cached.id,
         message: "Dữ liệu cache từ API thật; không suy diễn thêm độ phân giải.",
       } as ProviderResult;
     try {
-      if (!(await reserveQuota(provider)))
+      if (!(await weatherStore().reserveQuota(provider)))
         throw new Error("Đã chạm hạn mức dự phòng của ứng dụng");
       let raw: any, hours: HourForecast[];
       if (provider === "Open-Meteo") {
@@ -264,24 +233,17 @@ async function source(
       }
       if (!hours.length)
         throw new Error("API không trả chuỗi dự báo theo giờ hợp lệ");
-      const snapshotId = id(),
-        fetchedAt = new Date().toISOString();
-      await db.query(
-        `INSERT INTO weather_snapshots(id,provider,model_name,latitude,longitude,fetched_at,raw_payload,normalized_forecast)
-       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb)`,
-        [
-          snapshotId,
-          provider,
+      const { id: snapshotId, fetchedAt } = await weatherStore().saveSnapshot({
+        provider,
+        modelName:
           provider === "Open-Meteo"
             ? "best_match;model provenance unspecified by response"
             : "provider-unspecified",
-          lat,
-          lon,
-          fetchedAt,
-          json(raw),
-          json(hours),
-        ],
-      );
+        latitude: lat,
+        longitude: lon,
+        raw,
+        hours,
+      });
       const covers = hours.some(
         (h) =>
           dateOnly(new Date(new Date(h.time).getTime() + 7 * 3600000)) === date,
@@ -312,8 +274,8 @@ async function source(
       return {
         provider,
         status: cached ? "STALE" : "ERROR",
-        fetchedAt: cached ? iso(cached.fetched_at) : null,
-        hours: cached?.normalized_forecast || [],
+        fetchedAt: cached ? cached.fetchedAt : null,
+        hours: cached?.hours || [],
         snapshotId: cached?.id || null,
         message: `${message} Dữ liệu cũ không tham gia đồng thuận.`,
       } as ProviderResult;

@@ -3,7 +3,6 @@ import { config } from "./config.js";
 import { membership } from "./auth.js";
 import {
   activity,
-  alertView,
   notifyGroup,
   planItemsRows,
   planView,
@@ -32,6 +31,8 @@ import {
 import { makeProposal, minuteOf } from "./planner.js";
 import { planningPlace } from './travel-facts.js';
 import { placeView } from './places.js';
+import { weatherStore } from "./repositories/index.js";
+import { REPORT } from "./repositories/weather/types.js";
 
 export function validateMode(group: any, mode: "demo" | "live") {
   assert(
@@ -436,41 +437,30 @@ export async function checkWeather(
     hasConsensus(slot);
   const checkId = id(),
     demoRun = mode === "demo" ? `demo:${checkId}` : null;
-  await db.transaction(async (tx) => {
-    await tx.query(
-      `INSERT INTO weather_checks(id,group_id,plan_item_id,target_from,target_to,rule_version,decision,demo_run_id)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        checkId,
-        groupId,
-        target.id,
-        iso(target.starts_at),
-        new Date(new Date(target.starts_at).getTime() + 3600000).toISOString(),
-        RULE_VERSION,
-        warning ? "WARN" : "NO_CONSENSUS_OR_NOT_IMMINENT",
-        demoRun,
-      ],
-    );
-    for (const source of bundle.sources) {
+  // Sample the +30-minute horizon independently of the alert's arrival time.
+  const sampleTime = new Date(now.getTime() + 30 * 60000),
+    sample = slotAt(bundle, sampleTime);
+  await weatherStore().recordCheck({
+    id: checkId,
+    groupId,
+    planItemId: target.id,
+    targetFrom: iso(target.starts_at),
+    targetTo: new Date(new Date(target.starts_at).getTime() + 3600000).toISOString(),
+    ruleVersion: RULE_VERSION,
+    decision: warning ? "WARN" : "NO_CONSENSUS_OR_NOT_IMMINENT",
+    demoRunId: demoRun,
+    sources: bundle.sources.map((source) => {
       const fact = slot?.providers.find((p) => p.provider === source.provider);
-      await tx.query(
-        `INSERT INTO weather_check_sources(check_id,provider,snapshot_id,selected_facts,is_usable,is_rain_risk,unusable_reason)
-    VALUES($1,$2,$3,$4::jsonb,$5,$6,$7)`,
-        [
-          checkId,
-          source.provider,
-          source.snapshotId,
-          json(fact || {}),
-          fact?.usable || false,
-          fact?.risk || false,
-          fact?.usable ? null : source.message,
-        ],
-      );
-    }
-    // Sample the +30-minute horizon independently of the alert's arrival time.
-    const sampleTime = new Date(now.getTime() + 30 * 60000),
-      sample = slotAt(bundle, sampleTime);
-    for (const provider of [...PROVIDERS, "CONSENSUS"]) {
+      return {
+        provider: source.provider,
+        snapshotId: source.snapshotId,
+        selectedFacts: fact || {},
+        isUsable: fact?.usable || false,
+        isRainRisk: fact?.risk || false,
+        unusableReason: fact?.usable ? null : source.message,
+      };
+    }),
+    verifications: [...PROVIDERS, "CONSENSUS"].map((provider) => {
       const fact = sample?.providers.find((p) => p.provider === provider);
       const predicted =
         provider === "CONSENSUS"
@@ -480,57 +470,27 @@ export async function checkWeather(
           : fact?.usable
             ? fact.risk
             : null;
-      await tx.query(
-        `INSERT INTO forecast_verifications(id,check_id,provider,target_from,target_to,due_at,predicted_rain,demo_run_id)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [
-          id(),
-          checkId,
-          provider,
-          new Date(sampleTime.getTime() - 5 * 60000).toISOString(),
-          new Date(sampleTime.getTime() + 5 * 60000).toISOString(),
-          sampleTime.toISOString(),
-          predicted,
-          demoRun,
-        ],
-      );
-    }
+      return {
+        provider,
+        targetFrom: new Date(sampleTime.getTime() - 5 * 60000).toISOString(),
+        targetTo: new Date(sampleTime.getTime() + 5 * 60000).toISOString(),
+        dueAt: sampleTime.toISOString(),
+        predictedRain: predicted,
+      };
+    }),
   });
   if (warning && slot) {
     const dedupeKey = `${groupId}:${group.current_plan_id}:${target.place_id}:${slot.time}:${mode}`;
-    const existing = await one<any>(
-      "SELECT * FROM alerts WHERE dedupe_key=$1",
-      [dedupeKey],
-    );
-    if (existing) {
-      alert = alertView(existing);
-      proposal = existing.proposal_plan_id
-        ? await planView(existing.proposal_plan_id, userId)
-        : null;
-      return { weather: bundle.summary, alert, proposal };
-    }
     const alertId = id(),
       message = `${mode === "demo" ? "DEMO — " : ""}Có nguy cơ mưa tại ${p.name} trong khung giờ dự kiến; ${slot.rainVotes}/${slot.validSources} nguồn đồng thuận. Dữ liệu theo giờ, không xác định chính xác phút bắt đầu. Nhóm có thể cân nhắc đổi lịch.`;
-    const row = (
-      await db.query(
-        `INSERT INTO alerts(id,group_id,weather_check_id,dedupe_key,message,demo_run_id)
-    VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(dedupe_key) DO NOTHING RETURNING *`,
-        [alertId, groupId, checkId, dedupeKey, message, demoRun],
-      )
-    ).rows[0];
-    if (!row) {
-      const current = await one<any>(
-        "SELECT * FROM alerts WHERE dedupe_key=$1",
-        [dedupeKey],
-      );
+    const once = await weatherStore().createAlertOnce({ id: alertId, groupId, weatherCheckId: checkId, dedupeKey, message, demoRunId: demoRun });
+    if (!once.created)
       return {
         weather: bundle.summary,
-        alert: alertView(current),
-        proposal: current.proposal_plan_id
-          ? await planView(current.proposal_plan_id, userId)
-          : null,
+        alert: once.alert,
+        proposal: once.alert.planId ? await planView(once.alert.planId, userId) : null,
       };
-    }
+    const row = once.alert;
     // A member may request a check; proposal generation is performed on behalf of the actual leader.
     const leader = await one<any>(
       "SELECT user_id FROM group_members WHERE group_id=$1 AND role='LEADER' AND status='ACTIVE'",
@@ -554,11 +514,8 @@ export async function checkWeather(
           skipNotify: true,
         },
       );
-      await db.query("UPDATE alerts SET proposal_plan_id=$1 WHERE id=$2", [
-        proposal.id,
-        alertId,
-      ]);
-      row.proposal_plan_id = proposal.id;
+      await weatherStore().setAlertProposal(groupId, alertId, proposal.id);
+      row.planId = proposal.id;
     } catch (error) {
       await activity(
         groupId,
@@ -567,8 +524,8 @@ export async function checkWeather(
         "Đã cảnh báo mưa nhưng chưa tạo được phương án khả thi; trưởng nhóm cần xem lại lịch.",
       );
     }
-    alert = alertView(row);
-    emitGroup(groupId, "alert:created", { alert });
+    alert = row;
+    if (weatherStore().kind === "sql") emitGroup(groupId, "alert:created", { alert });
     await notifyGroup(
       groupId,
       "Cân nhắc điều chỉnh lịch",
@@ -593,65 +550,27 @@ export async function rainReport(
 ) {
   const observedAt = input.observedAt ? new Date(input.observedAt) : new Date();
   assert(
-    Math.abs(Date.now() - observedAt.getTime()) <= 5 * 60000,
+    Math.abs(Date.now() - observedAt.getTime()) <= REPORT.maxAgeMs,
     400,
     "Báo cáo phải được quan sát trong vòng năm phút gần nhất.",
   );
   const places = await wishlistRows(group.id);
-  const nearby = places.some((p) => distanceKm(input, p) * 1000 <= 500);
-  const trustedGps = input.accuracyM <= 100 && nearby;
-  const reportId = id(),
-    demoRun = group.mode === "DEMO" ? `demo-report:${reportId}` : null;
-  let verified = trustedGps,
-    method = trustedGps ? "GPS_NEAR_PLACE" : null;
-  await db.transaction(async (tx) => {
-    // Serialize simultaneous reports for one group, so two concurrent first reports
-    // can corroborate each other on PostgreSQL as well as on the embedded engine.
-    await tx.query("SELECT id FROM groups WHERE id=$1 FOR UPDATE", [group.id]);
-    // Demo IDs differ per record; filter by group mode rather than matching a run ID.
-    const recent = (
-      await tx.query(
-        `SELECT * FROM rain_reports WHERE group_id=$1 AND user_id<>$2 AND condition=$3
-   AND reported_at>now()-interval '10 minutes' AND gps_accuracy_m<=200`,
-        [group.id, userId, input.condition],
-      )
-    ).rows;
-    const matches =
-      input.accuracyM <= 200
-        ? recent.filter(
-            (r) =>
-              Boolean(r.demo_run_id) === (group.mode === "DEMO") &&
-              distanceKm(input, r) * 1000 <= 500,
-          )
-        : [];
-    if (matches.length) {
-      verified = true;
-      method = "TWO_DISTINCT_MEMBERS";
-      await tx.query(
-        "UPDATE rain_reports SET validation_status='VERIFIED',verification_method='TWO_DISTINCT_MEMBERS' WHERE id=ANY($1::text[])",
-        [matches.map((r) => r.id)],
-      );
-    }
-    await tx.query(
-      `INSERT INTO rain_reports(id,group_id,user_id,latitude,longitude,gps_accuracy_m,reported_at,condition,validation_status,verification_method,demo_run_id)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [
-        reportId,
-        group.id,
-        userId,
-        input.latitude,
-        input.longitude,
-        input.accuracyM,
-        observedAt.toISOString(),
-        input.condition,
-        verified ? "VERIFIED" : "PENDING",
-        method,
-        demoRun,
-      ],
-    );
+  const nearby = places.some((p) => distanceKm(input, p) * 1000 <= REPORT.nearM);
+  const reportId = id();
+  const { verified } = await weatherStore().submitRainReport({
+    id: reportId,
+    groupId: group.id,
+    userId,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    accuracyM: input.accuracyM,
+    observedAt: observedAt.toISOString(),
+    condition: input.condition,
+    demo: group.mode === "DEMO",
+    trustedGps: input.accuracyM <= REPORT.trustedAccuracyM && nearby,
   });
   await verifyForecasts();
-  emitGroup(group.id, "weather:updated", { reportId, verified });
+  if (weatherStore().kind === "sql") emitGroup(group.id, "weather:updated", { reportId, verified });
   return {
     id: reportId,
     verified,
@@ -660,87 +579,56 @@ export async function rainReport(
       : "Đã ghi nhận; cần thêm thành viên ở gần xác nhận hoặc vị trí đủ chính xác gần điểm đến.",
   };
 }
-export async function verifyForecasts() {
-  const pending = (
-    await db.query(`SELECT v.*,c.group_id,c.plan_item_id FROM forecast_verifications v JOIN weather_checks c ON c.id=v.check_id
-  WHERE v.outcome='UNKNOWN' AND v.verified_at IS NULL AND v.target_to+interval '5 minutes'<=now() AND v.demo_run_id IS NULL ORDER BY v.due_at LIMIT 200`)
-  ).rows;
-  for (const v of pending) {
-    const place = await one<any>(
-      "SELECT p.latitude,p.longitude FROM places p JOIN plan_items i ON i.place_id=p.id WHERE i.id=$1",
-      [v.plan_item_id],
-    );
+/**
+ * Finalize due forecast samples from verified community reports at the same place and time.
+ * Missing or conflicting evidence finalizes the sample as UNKNOWN; demo samples are never due.
+ */
+export async function verifyForecasts(now = new Date()) {
+  const store = weatherStore();
+  for (const v of await store.dueVerifications(now, 200)) {
+    const place = await store.targetLocation(v);
     const reports = place
-      ? (
-          await db.query(
-            `SELECT * FROM rain_reports WHERE group_id=$1 AND validation_status='VERIFIED' AND demo_run_id IS NULL AND reported_at BETWEEN $2 AND $3`,
-            [v.group_id, v.target_from, v.target_to],
-          )
-        ).rows.filter((r) => distanceKm(r, place) * 1000 <= 500)
+      ? (await store.verifiedReports(v.groupId, v.targetFrom, v.targetTo)).filter((r) => distanceKm(r, place) * 1000 <= REPORT.nearM)
       : [];
     const conditions = new Set(reports.map((r) => r.condition));
-    if (!place || conditions.size !== 1 || v.predicted_rain === null) {
+    if (!place || conditions.size !== 1 || v.predictedRain === null) {
       const reason = !place
         ? "NO_TARGET_LOCATION"
-        : v.predicted_rain === null
+        : v.predictedRain === null
           ? "NO_USABLE_PREDICTION"
           : conditions.size > 1
             ? "CONFLICTING_OBSERVATIONS"
             : "NO_VERIFIED_OBSERVATION";
-      await db.query(
-        "UPDATE forecast_verifications SET verified_at=now(),evidence=$1::jsonb WHERE id=$2 AND verified_at IS NULL",
-        [
-          json({
-            finalized: true,
-            reason,
-            reportIds: reports.map((r) => r.id),
-          }),
-          v.id,
-        ],
-      );
+      await store.finishVerification(v.id, {
+        observedRain: null,
+        outcome: "UNKNOWN",
+        evidence: { finalized: true, reason, reportIds: reports.map((r) => r.id) },
+      });
       continue;
     }
     const observed = reports[0].condition === "RAIN",
-      predicted = v.predicted_rain;
-    const outcome = predicted
-      ? observed
-        ? "TP"
-        : "FP"
-      : observed
-        ? "FN"
-        : "TN";
-    await db.query(
-      "UPDATE forecast_verifications SET observed_rain=$1,outcome=$2,verified_at=now(),evidence=$3::jsonb WHERE id=$4 AND verified_at IS NULL",
-      [
-        observed,
-        outcome,
-        json({
-          finalized: true,
-          type: "VERIFIED_COMMUNITY_REPORTS",
-          reportIds: reports.map((r) => r.id),
-          limitation: "Không phải trạm khí tượng; GPS và báo cáo có thể sai.",
-        }),
-        v.id,
-      ],
-    );
+      predicted = v.predictedRain;
+    await store.finishVerification(v.id, {
+      observedRain: observed,
+      outcome: predicted ? (observed ? "TP" : "FP") : observed ? "FN" : "TN",
+      evidence: {
+        finalized: true,
+        type: "VERIFIED_COMMUNITY_REPORTS",
+        reportIds: reports.map((r) => r.id),
+        limitation: "Không phải trạm khí tượng; GPS và báo cáo có thể sai.",
+      },
+    });
   }
 }
 export async function verificationStats(groupId: string) {
   await verifyForecasts();
-  const row = await one<any>(
-    `SELECT count(*) AS total,count(*) FILTER(WHERE outcome IN ('TP','TN')) AS correct,
- count(*) FILTER(WHERE outcome IN ('FP','FN')) AS incorrect,count(*) FILTER(WHERE outcome='UNKNOWN') AS unknown
- FROM forecast_verifications v JOIN weather_checks c ON c.id=v.check_id WHERE c.group_id=$1 AND v.provider='CONSENSUS' AND v.demo_run_id IS NULL`,
-    [groupId],
-  );
-  const correct = Number(row.correct),
-    incorrect = Number(row.incorrect),
-    verified = correct + incorrect;
+  const { correct, incorrect, unknown } = await weatherStore().verificationCounts(groupId);
+  const verified = correct + incorrect;
   return {
     verified,
     correct,
     incorrect,
-    unknown: Number(row.unknown),
+    unknown,
     accuracyPct: verified ? Math.round((correct / verified) * 1000) / 10 : null,
     note: "Chỉ tính mẫu thật có bằng chứng cộng đồng đã xác minh tại đúng vị trí và thời gian. Thiếu hoặc mâu thuẫn bằng chứng là UNKNOWN; dữ liệu DEMO bị loại. Mẫu nhỏ và thiên lệch báo cáo không đại diện độ chính xác khí tượng.",
   };
@@ -770,11 +658,15 @@ const workerErrorLabel = (error: unknown) =>
  * One worker cycle. Each step and each group is isolated, so one failing group
  * cannot skip weather checks for other groups or forecast verification.
  */
+const WORKER_ID = `worker:${process.pid}:${id()}`;
 export async function workerTick(
   check: typeof checkWeather = checkWeather,
   now = new Date(),
 ) {
   const failures: { step: string; groupId?: string; error: string }[] = [];
+  // Only one worker instance runs a cycle; a lease outlives one poll interval.
+  const token = await weatherStore().acquireLease("weather-worker", WORKER_ID, config.pollMinutes * 60000 * 2, now);
+  if (token === null) return { checkedGroups: 0, failures, skipped: true as const };
   try {
     const expired = (
       await db.query(
@@ -813,5 +705,5 @@ export async function workerTick(
     console.warn(
       `Worker: bước ${f.step}${f.groupId ? ` nhóm ${f.groupId}` : ""} lỗi (${f.error}); sẽ thử lại ở chu kỳ tiếp theo.`,
     );
-  return { checkedGroups: groups.length, failures };
+  return { checkedGroups: groups.length, failures, skipped: false as const };
 }

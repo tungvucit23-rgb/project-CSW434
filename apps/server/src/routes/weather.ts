@@ -1,8 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import { db } from "../db.js";
 import { membership } from "../auth.js";
-import { alertView } from "../store.js";
+import { weatherStore } from "../repositories/index.js";
 import { assert, HttpError, route } from "../utils.js";
 import { checkWeather, rainReport, validateMode, verificationStats } from "../services.js";
 import { getWeather } from "../weather.js";
@@ -58,14 +57,7 @@ weatherRoutes.get(
   route(async (req, res) => {
     const gid = key(req.params.id);
     await membership(gid, req.userId);
-    res.json(
-      (
-        await db.query(
-          "SELECT * FROM alerts WHERE group_id=$1 ORDER BY created_at DESC LIMIT 100",
-          [gid],
-        )
-      ).rows.map(alertView),
-    );
+    res.json(await weatherStore().listAlerts(gid));
   }),
 );
 weatherRoutes.get(

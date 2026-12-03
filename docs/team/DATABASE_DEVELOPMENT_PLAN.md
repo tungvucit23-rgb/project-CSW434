@@ -70,7 +70,7 @@ Danh sách field/index chi tiết trong từng collection ở phần schema. Cá
 | I8 | `weatherSnapshots` | provider ASC, locationKey ASC, demoRunId ASC, fetchedAt DESC |
 | I9 | `weatherChecks` | groupId ASC, checkedAt DESC |
 | I10 | `rainReports` | groupId ASC, reportedAt DESC |
-| I11 | `forecastVerifications` | outcome ASC, dueAt ASC |
+| I11 | `forecastVerifications` | outcome ASC, verifiedAt ASC, demoRunId ASC, dueAt ASC → mẫu live chưa chốt, cũ trước. Mở rộng 03/12/2026: mẫu đã chốt UNKNOWN vẫn có outcome=UNKNOWN, thiếu verifiedAt thì chúng chặn mẫu mới (starvation) |
 | I12 | `providerRequestLog` | provider ASC, requestedAt ASC |
 | I13 | `outbox` | status ASC, availableAt ASC |
 | I14 | `aiExecutions` | groupId ASC, createdAt DESC (nếu query theo group) |
