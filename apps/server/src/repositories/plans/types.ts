@@ -16,6 +16,7 @@ export type PlanConstraints = {
  */
 export type PlanItemRow = {
   id: string;
+  plan_id: string;
   place_id: string;
   position: number;
   starts_at: Date | string;

@@ -102,6 +102,7 @@ export const firestorePlans: PlansRepository = {
     const places = await placesById(items.map((i) => i.placeId));
     return items.map((i) => ({
       id: i.id,
+      plan_id: planId,
       place_id: i.placeId,
       position: i.position,
       starts_at: i.startTime,
