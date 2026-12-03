@@ -61,7 +61,9 @@ test("quota: rolling hour boundary, per-provider budgets, lock revision (index I
   assert.equal(await repo.reserveQuota("Tomorrow.io", plus(1000)), true, "one hour old no longer counts");
   assert.equal(await repo.reserveQuota("WeatherAPI", t0), true);
   assert.equal((await fs().doc("quotaLocks/Tomorrow.io").get()).get("revision"), 2);
-  const log = (await fs().collection("providerRequestLog").where("provider", "==", "Tomorrow.io").get()).docs.at(-1)!.data();
+  // Newest entry = the reservation at t0+1 s (the 19 planted entries are older and carry no expiresAt).
+  const log = (await fs().collection("providerRequestLog").where("provider", "==", "Tomorrow.io").orderBy("requestedAt", "desc").limit(1).get()).docs[0].data();
+  assert.equal(log.requestedAt.toMillis(), plus(1000).getTime());
   assert.ok(log.expiresAt.toMillis() > log.requestedAt.toMillis() + 31 * 86400_000, "kept past the 31-day window");
 });
 
