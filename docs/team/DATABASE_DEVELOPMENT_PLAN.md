@@ -119,7 +119,7 @@ Worker dùng lease document có fencingToken, owner và expiresAt; trước ghi 
 | cities, places | cities, places; preserve IDs/provenance; retired records giữ catalogVisible=false |
 | groups | groups; preserve current_plan_id/base links, constraints, revision/date/mode |
 | group_members | members + tách preferences; giữ ACTIVE/LEFT/role/joinedAt |
-| wishlist_items | group wishlist/{placeId}; giữ row ID trong legacyId và manifest; note/addedBy/time không mất |
+| wishlist_items | group wishlist/{placeId}; giữ row ID trong legacyId và manifest; note/addedBy/time không mất. Triển khai 03/12/2026 (`migrate-core.ts`): row ID chỉ lưu trong manifest (artifacts/, ngoài Git), không thêm field `legacyId` để document giữ đúng schema §7 |
 | plans, plan_items | plans và core items có nguyên item ID/position/time/cost/reason/fact refs |
 | plan_ballots | votes/{uid}; **kể cả choice NULL**, giữ electorate và votedAt |
 | comments | comments; preserve author/target XOR, deletedAt/editedAt |
@@ -127,7 +127,7 @@ Worker dùng lease document có fencingToken, owner và expiresAt; trước ghi 
 | weather_snapshots | weatherSnapshots; normalized facts + raw payload/archive checksum, demoRunId giữ nguyên |
 | weather_checks + weather_check_sources | weatherChecks, sources map theo provider; preserve fact IDs/snapshot references |
 | rain_reports | rainReports; GPS/accuracy/evidence validation status không nâng thành VERIFIED |
-| forecast_verifications | forecastVerifications natural key/check-provider; legacyId+manifest giữ row ID và outcome UNKNOWN |
+| forecast_verifications | forecastVerifications natural key/check-provider; legacyId+manifest giữ row ID và outcome UNKNOWN. Triển khai: row ID chỉ trong manifest (giữ schema §16) |
 | llm_runs | aiExecutions; giữ input/output/status/attempt/model/prompt version có kiểm kích thước/ACL |
 | provider_request_log | providerRequestLog; bảng không PK nên export ordinal + manifest hash làm ID idempotent; giữ requestedAt |
 
