@@ -113,3 +113,11 @@ firebase emulators:exec --only auth --project demo-di-chung "npm run test:integr
 ```
 
 Với project thật `di-chung-dev`: bật Authentication → Email/Password, đặt `AUTH_PROVIDER=firebase`, `GOOGLE_CLOUD_PROJECT=di-chung-dev`, `FIREBASE_WEB_API_KEY=<apiKey của Web app>` trong `apps/server/.env` (không commit). Kiểm tra thu hồi phiên ở cloud cần Application Default Credentials (`gcloud auth application-default login`).
+
+## Trường bổ sung cho thiết kế Figma (B1–B3)
+
+Các trường dưới đây **chỉ thêm, không đổi trường cũ**; kiểu tương ứng là optional trong `apps/mobile/src/types.ts`.
+
+- **Nhật ký hoạt động** (`GET /groups/:id/activity`, sự kiện `activity:created`): mỗi mục có `actor: {id,name,avatarColor} | null` (null cho mục hệ thống). Backend ghi thêm `WISHLIST_ADDED`, `WISHLIST_REMOVED` (chỉ khi danh sách thật sự thay đổi) và `COMMENT_CREATED` (trích tối đa 80 ký tự). `message` đã là câu hoàn chỉnh, ví dụ “Minh Anh đã thêm Vườn hoa Đà Lạt vào danh sách muốn đi.”
+- **Biểu quyết** (`Plan.ballots`): danh sách cử tri đã chốt `{userId,name,avatarColor,choice: "YES"|"NO"|null, votedAt}` để hiện avatar Đồng ý / Không đồng ý / Chưa biểu quyết. Chỉ thành viên nhóm đọc được plan.
+- **Thời tiết** (`WeatherSlot`): `humidityPct`, `feelsLikeC` (trung vị trên giữa các nguồn) và `condition` ∈ CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDERSTORM, SNOW (đa số giữa các nguồn; hòa thì theo thứ tự Open-Meteo → WeatherAPI → Tomorrow.io). Mã của từng nhà cung cấp được ánh xạ trong `src/weather-conditions.ts`; mã không nhận ra là `null`. Dữ liệu DEMO không có ba trường này (null), không bịa số.

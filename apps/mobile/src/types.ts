@@ -87,6 +87,8 @@ export type Plan = {
   eligibleCount: number;
   requiredYesVotes: number;
   myVote: "YES" | "NO" | null;
+  /** Frozen electorate with each voter's choice (null = not voted yet). Backend ≥ feat/backend-design-gaps. */
+  ballots?: { userId: string; name: string; avatarColor: string; choice: "YES" | "NO" | null; votedAt: string | null }[];
   deadline: string;
   createdAt: string;
 };
@@ -121,6 +123,11 @@ export type WeatherSlot = {
   probabilityPct: number | null;
   temperatureC?: number | null;
   windKmh?: number | null;
+  /** Upper median of providers; null when no provider reported it. */
+  humidityPct?: number | null;
+  feelsLikeC?: number | null;
+  /** Majority across providers; the app maps it to its own label/icon (e.g. CLOUDY → "Nhiều mây"). */
+  condition?: WeatherCondition | null;
   level: "NONE" | "LIGHT" | "MODERATE" | "HEAVY" | "UNKNOWN";
   rainVotes: number;
   validSources: number;
@@ -132,6 +139,7 @@ export type WeatherSlot = {
     usable: boolean;
   }[];
 };
+export type WeatherCondition = "CLEAR" | "PARTLY_CLOUDY" | "CLOUDY" | "FOG" | "DRIZZLE" | "RAIN" | "HEAVY_RAIN" | "THUNDERSTORM" | "SNOW";
 export type WeatherSummary = {
   demo: boolean;
   fetchedAt: string;
@@ -172,6 +180,8 @@ export type Activity = {
   action: string;
   message: string;
   createdAt: string;
+  /** Who did it (current name/colour); null for system entries. Backend ≥ feat/backend-design-gaps. */
+  actor?: { id: string; name: string; avatarColor: string } | null;
 };
 export type RadarData = {
   host: string;

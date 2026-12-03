@@ -1,6 +1,13 @@
 import { db, one } from "./db.js";
 import { config } from "./config.js";
 import { atHour, dateOnly, id, iso, json } from "./utils.js";
+import {
+  fromTomorrow,
+  fromWeatherApi,
+  fromWmo,
+  majorityCondition,
+  type WeatherCondition,
+} from "./weather-conditions.js";
 
 export const PROVIDERS = ["Open-Meteo", "WeatherAPI", "Tomorrow.io"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -11,6 +18,9 @@ export type HourForecast = {
   probabilityPct: number | null;
   temperatureC?: number | null;
   windKmh?: number | null;
+  humidityPct?: number | null;
+  feelsLikeC?: number | null;
+  condition?: WeatherCondition | null;
 };
 export type ProviderResult = {
   provider: Provider;
@@ -32,6 +42,9 @@ export type WeatherSlot = HourForecast & {
     usable: boolean;
     temperatureC?: number | null;
     windKmh?: number | null;
+    humidityPct?: number | null;
+    feelsLikeC?: number | null;
+    condition?: WeatherCondition | null;
   }[];
 };
 export type WeatherSummary = {
@@ -120,6 +133,9 @@ export function normalizeOpenMeteo(raw: any): HourForecast[] {
     // Instantaneous fields use the timestamp at the start of the preceding rain interval.
     temperatureC: temperature(h.temperature_2m?.[i - 1]),
     windKmh: sane(h.wind_speed_10m?.[i - 1], 500),
+    humidityPct: sane(h.relative_humidity_2m?.[i - 1], 100),
+    feelsLikeC: temperature(h.apparent_temperature?.[i - 1]),
+    condition: fromWmo(h.weather_code?.[i - 1]),
   }));
 }
 export function normalizeWeatherApi(raw: any): HourForecast[] {
@@ -139,6 +155,9 @@ export function normalizeWeatherApi(raw: any): HourForecast[] {
         ),
         temperatureC: temperature(h.temp_c),
         windKmh: sane(h.wind_kph, 500),
+        humidityPct: sane(h.humidity, 100),
+        feelsLikeC: temperature(h.feelslike_c),
+        condition: fromWeatherApi(h.condition?.code),
       })),
   );
 }
@@ -155,6 +174,9 @@ export function normalizeTomorrow(raw: any): HourForecast[] {
       probabilityPct: sane(h.values?.precipitationProbability, 100),
       temperatureC: temperature(h.values?.temperature),
       windKmh: sane(h.values?.windSpeed, 140) === null ? null : h.values.windSpeed * 3.6,
+      humidityPct: sane(h.values?.humidity, 100),
+      feelsLikeC: temperature(h.values?.temperatureApparent),
+      condition: fromTomorrow(h.values?.weatherCode),
     }));
 }
 const inflight = new Map<string, Promise<ProviderResult>>();
@@ -209,7 +231,7 @@ async function source(
         url.search = new URLSearchParams({
           latitude: String(lat),
           longitude: String(lon),
-          hourly: "precipitation,precipitation_probability,temperature_2m,wind_speed_10m",
+          hourly: "precipitation,precipitation_probability,temperature_2m,wind_speed_10m,relative_humidity_2m,apparent_temperature,weather_code",
           wind_speed_unit: "kmh",
           temperature_unit: "celsius",
           timezone: "GMT",
@@ -330,6 +352,9 @@ export function aggregateWeather(
         usable,
         temperatureC: s.status === 'OK' ? h?.temperatureC ?? null : null,
         windKmh: s.status === 'OK' ? h?.windKmh ?? null : null,
+        humidityPct: s.status === 'OK' ? h?.humidityPct ?? null : null,
+        feelsLikeC: s.status === 'OK' ? h?.feelsLikeC ?? null : null,
+        condition: s.status === 'OK' ? h?.condition ?? null : null,
       };
     });
     const valid = providers.filter((p) => p.usable),
@@ -340,12 +365,20 @@ export function aggregateWeather(
       : null;
     const temperatures = providers.map(p => p.temperatureC).filter((v): v is number => v != null).sort((a, b) => a - b);
     const winds = providers.map(p => p.windKmh).filter((v): v is number => v != null);
+    // Same convention as temperature: upper median across providers that reported a value.
+    const upperMedian = (values: (number | null | undefined)[]) => {
+      const sorted = values.filter((v): v is number => v != null).sort((a, b) => a - b);
+      return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+    };
     return {
       time,
       rainMmH: mm,
       probabilityPct: probability,
       temperatureC: temperatures.length ? temperatures[Math.floor(temperatures.length / 2)] : null,
       windKmh: winds.length ? Math.max(...winds) : null,
+      humidityPct: upperMedian(providers.map((p) => p.humidityPct)),
+      feelsLikeC: upperMedian(providers.map((p) => p.feelsLikeC)),
+      condition: majorityCondition(providers.map((p) => p.condition)),
       level: classifyRain(mm),
       rainVotes: valid.filter((p) => p.risk).length,
       validSources: valid.length,

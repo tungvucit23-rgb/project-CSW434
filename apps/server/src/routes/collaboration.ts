@@ -2,8 +2,17 @@ import { Router } from "express";
 import { z } from "zod";
 import { db, one } from "../db.js";
 import { membership } from "../auth.js";
-import { commentSelect, commentView, notificationView, placeView, wishlistRows } from "../store.js";
-import { assert, id, iso, route } from "../utils.js";
+import {
+  activity,
+  activitySelect,
+  activityView,
+  commentSelect,
+  commentView,
+  notificationView,
+  placeView,
+  wishlistRows,
+} from "../store.js";
+import { assert, id, route } from "../utils.js";
 import { emitGroup } from "../events.js";
 import { key } from "../http/params.js";
 
@@ -30,12 +39,17 @@ collaborationRoutes.post(
       400,
       "Địa điểm phải thuộc thành phố của nhóm.",
     );
-    await db.query(
-      "INSERT INTO wishlist_items(id,group_id,place_id,added_by) VALUES($1,$2,$3,$4) ON CONFLICT(group_id,place_id) DO NOTHING",
-      [id(), gid, placeId, req.userId],
-    );
+    const added = (
+      await db.query(
+        "INSERT INTO wishlist_items(id,group_id,place_id,added_by) VALUES($1,$2,$3,$4) ON CONFLICT(group_id,place_id) DO NOTHING RETURNING id",
+        [id(), gid, placeId, req.userId],
+      )
+    ).rows.length > 0;
     const wishlist = (await wishlistRows(gid)).map(placeView);
     emitGroup(gid, "wishlist:updated", { wishlist });
+    // Only a real change is logged; adding an existing place again is idempotent.
+    if (added)
+      await activity(gid, req.userId, "WISHLIST_ADDED", `${await actorName(req.userId)} đã thêm ${p.name} vào danh sách muốn đi.`, null, { placeId });
     res.json(wishlist);
   }),
 );
@@ -44,15 +58,38 @@ collaborationRoutes.delete(
   route(async (req, res) => {
     const gid = key(req.params.id);
     await membership(gid, req.userId);
-    await db.query(
-      "DELETE FROM wishlist_items WHERE group_id=$1 AND place_id=$2",
-      [gid, key(req.params.placeId)],
-    );
+    const placeId = key(req.params.placeId);
+    const removed = (
+      await db.query(
+        "DELETE FROM wishlist_items WHERE group_id=$1 AND place_id=$2 RETURNING place_id",
+        [gid, placeId],
+      )
+    ).rows.length > 0;
     const wishlist = (await wishlistRows(gid)).map(placeView);
     emitGroup(gid, "wishlist:updated", { wishlist });
+    if (removed) {
+      const place = await one<any>("SELECT name FROM places WHERE id=$1", [placeId]);
+      await activity(gid, req.userId, "WISHLIST_REMOVED", `${await actorName(req.userId)} đã bỏ ${place?.name ?? placeId} khỏi danh sách muốn đi.`, { placeId }, null);
+    }
     res.json(wishlist);
   }),
 );
+
+const actorName = async (userId: string) =>
+  (await one<any>("SELECT name FROM users WHERE id=$1", [userId]))?.name ?? "Một thành viên";
+/** Short quote for the activity feed; the full comment stays in the comment thread. */
+const snippet = (text: string, max = 80) => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+};
+async function commentSubject(target: { placeId?: string; planId?: string }) {
+  if (target.placeId) {
+    const place = await one<any>("SELECT name FROM places WHERE id=$1", [target.placeId]);
+    return `về ${place?.name ?? "một địa điểm"}`;
+  }
+  const plan = await one<any>("SELECT version_no FROM plans WHERE id=$1", [target.planId]);
+  return plan ? `về phương án ${plan.version_no}` : "về một phương án";
+}
 
 export async function validateCommentTarget(
   groupId: string,
@@ -127,6 +164,7 @@ collaborationRoutes.post(
       await one(`${commentSelect} WHERE c.id=$1`, [cid]),
     );
     emitGroup(gid, "comment:created", item);
+    await activity(gid, req.userId, "COMMENT_CREATED", `${item.userName} đã bình luận ${await commentSubject(body)}: “${snippet(body.content)}”`, null, { commentId: cid, placeId: body.placeId || null, planId: body.planId || null });
     res.status(201).json(item);
   }),
 );
@@ -178,15 +216,10 @@ collaborationRoutes.get(
     res.json(
       (
         await db.query(
-          "SELECT * FROM activity_logs WHERE group_id=$1 ORDER BY created_at DESC LIMIT 100",
+          `${activitySelect} WHERE a.group_id=$1 ORDER BY a.created_at DESC LIMIT 100`,
           [gid],
         )
-      ).rows.map((a) => ({
-        id: a.id,
-        action: a.action,
-        message: a.message,
-        createdAt: iso(a.created_at),
-      })),
+      ).rows.map(activityView),
     );
   }),
 );

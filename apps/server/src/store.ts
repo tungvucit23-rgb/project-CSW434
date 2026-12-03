@@ -91,8 +91,12 @@ export async function planView(plan: any, userId: string, q: Queryable = db) {
     reason: i.reason,
     factIds: i.fact_refs,
   }));
+  // The frozen electorate with each voter's current name; only group members can read a plan.
   const ballots = (
-    await q.query("SELECT * FROM plan_ballots WHERE plan_id=$1", [p.id])
+    await q.query(
+      "SELECT b.*,u.name,u.avatar_color FROM plan_ballots b JOIN users u ON u.id=b.user_id WHERE b.plan_id=$1 ORDER BY u.name,b.user_id",
+      [p.id],
+    )
   ).rows;
   const constraints = p.constraints_json || {};
   const tripGroup = !constraints.cityId || !constraints.tripDate ? await one<any>('SELECT * FROM groups WHERE id=$1', [p.group_id], q) : null;
@@ -121,6 +125,13 @@ export async function planView(plan: any, userId: string, q: Queryable = db) {
     eligibleCount: ballots.length,
     requiredYesVotes: Math.floor(ballots.length / 2) + 1,
     myVote: ballots.find((b) => b.user_id === userId)?.choice || null,
+    ballots: ballots.map((b) => ({
+      userId: b.user_id,
+      name: b.name,
+      avatarColor: b.avatar_color,
+      choice: (b.choice as "YES" | "NO" | null) ?? null,
+      votedAt: b.voted_at ? iso(b.voted_at) : null,
+    })),
     deadline: iso(p.vote_deadline),
     createdAt: iso(p.created_at),
   };
@@ -189,14 +200,20 @@ export async function recordActivity(
       ],
     )
   ).rows[0];
-  return {
-    id: row.id,
-    groupId,
-    action: row.action,
-    message: row.message,
-    createdAt: iso(row.created_at),
-  };
+  const withActor = await one<any>(`${activitySelect} WHERE a.id=$1`, [row.id], q);
+  return { groupId, ...activityView(withActor) };
 }
+/** Activity rows joined with the actor's current name and avatar colour (null for system entries). */
+export const activitySelect = `SELECT a.*,u.name AS actor_name,u.avatar_color AS actor_avatar_color FROM activity_logs a LEFT JOIN users u ON u.id=a.actor_id`;
+export const activityView = (a: any) => ({
+  id: a.id,
+  action: a.action,
+  message: a.message,
+  createdAt: iso(a.created_at),
+  actor: a.actor_id
+    ? { id: a.actor_id, name: a.actor_name, avatarColor: a.actor_avatar_color }
+    : null,
+});
 export async function notifyGroup(
   groupId: string,
   title: string,

@@ -1058,7 +1058,7 @@ Response shape minh họa (fixture):
 ### GET /groups/:id/wishlist
 
 - **Mục đích / route:** wishlist, map, aiSetup.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:12](../../apps/server/src/routes/collaboration.ts#L12); target cần port collaboration/wishlist.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:21](../../apps/server/src/routes/collaboration.ts#L21); target cần port collaboration/wishlist.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Place[]>(path,token,'GET',body).
 - **Module → Firestore:** collaboration/wishlist → groups/{gid}/wishlist/{placeId}; places.
@@ -1114,7 +1114,7 @@ Response shape minh họa (fixture):
 ### POST /groups/:id/wishlist
 
 - **Mục đích / route:** discover, placeDetail, map, recommendations.
-- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:21](../../apps/server/src/routes/collaboration.ts#L21); target cần port collaboration/wishlist.
+- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:30](../../apps/server/src/routes/collaboration.ts#L30); target cần port collaboration/wishlist.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Place[]>(path,token,'POST',body).
 - **Module → Firestore:** collaboration/wishlist → groups/{gid}/wishlist/{placeId}; places.
@@ -1176,7 +1176,7 @@ Response shape minh họa (fixture):
 ### DELETE /groups/:id/wishlist/:placeId
 
 - **Mục đích / route:** wishlist.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:42](../../apps/server/src/routes/collaboration.ts#L42); target cần port collaboration/wishlist.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:56](../../apps/server/src/routes/collaboration.ts#L56); target cần port collaboration/wishlist.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Place[]>(path,token,'DELETE',body).
 - **Module → Firestore:** collaboration/wishlist → groups/{gid}/wishlist/{placeId}; places.
@@ -2261,7 +2261,7 @@ Response shape minh họa (fixture):
 ### GET /groups/:id/comments
 
 - **Mục đích / route:** placeDetail, planItem, proposal, vote.
-- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:92](../../apps/server/src/routes/collaboration.ts#L92); target cần port collaboration/comments.
+- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:129](../../apps/server/src/routes/collaboration.ts#L129); target cần port collaboration/comments.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Comment[]>(path,token,'GET',body).
 - **Module → Firestore:** collaboration/comments → comments; groups/members; wishlist/plans.
@@ -2301,7 +2301,7 @@ Response shape minh họa (fixture):
 ### POST /groups/:id/comments
 
 - **Mục đích / route:** placeDetail, proposal, vote.
-- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:108](../../apps/server/src/routes/collaboration.ts#L108); target cần port collaboration/comments.
+- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:145](../../apps/server/src/routes/collaboration.ts#L145); target cần port collaboration/comments.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Comment>(path,token,'POST',body).
 - **Module → Firestore:** collaboration/comments → comments; groups/members; wishlist/plans.
@@ -2346,7 +2346,7 @@ Response shape minh họa (fixture):
 ### PATCH /comments/:id
 
 - **Mục đích / route:** placeDetail, proposal, vote.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:133](../../apps/server/src/routes/collaboration.ts#L133); target cần port collaboration/comments.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:171](../../apps/server/src/routes/collaboration.ts#L171); target cần port collaboration/comments.
 - **Auth/authorization:** ACTIVE membership + author của comment. 
 - **Adapter:** request<Comment>(path,token,'PATCH',body).
 - **Module → Firestore:** collaboration/comments → comments/{cid}; groups/members.
@@ -2390,7 +2390,7 @@ Response shape minh họa (fixture):
 ### DELETE /comments/:id
 
 - **Mục đích / route:** placeDetail, proposal, vote.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:156](../../apps/server/src/routes/collaboration.ts#L156); target cần port collaboration/comments.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:194](../../apps/server/src/routes/collaboration.ts#L194); target cần port collaboration/comments.
 - **Auth/authorization:** ACTIVE membership + author của comment. 
 - **Adapter:** request<{ok:true}>(path,token,'DELETE',body).
 - **Module → Firestore:** collaboration/comments → comments/{cid}; groups/members.
@@ -2419,7 +2419,7 @@ Response shape minh họa (fixture):
 ### GET /notifications
 
 - **Mục đích / route:** notifications, notificationDetail, home.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:193](../../apps/server/src/routes/collaboration.ts#L193); target cần port collaboration/notifications.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:226](../../apps/server/src/routes/collaboration.ts#L226); target cần port collaboration/notifications.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Notification[]>(path,token,'GET',body).
 - **Module → Firestore:** collaboration/notifications → users/{uid}/notifications/{nid}.
@@ -2457,7 +2457,7 @@ Response shape minh họa (fixture):
 ### PATCH /notifications/:id/read
 
 - **Mục đích / route:** notifications, notificationDetail.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:206](../../apps/server/src/routes/collaboration.ts#L206); target cần port collaboration/notifications.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/collaboration.ts:239](../../apps/server/src/routes/collaboration.ts#L239); target cần port collaboration/notifications.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Notification>(path,token,'PATCH',body).
 - **Module → Firestore:** collaboration/notifications → users/{uid}/notifications/{nid}.
@@ -2493,7 +2493,7 @@ Response shape minh họa (fixture):
 ### GET /groups/:id/activity
 
 - **Mục đích / route:** activity.
-- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:173](../../apps/server/src/routes/collaboration.ts#L173); target cần port collaboration/activity.
+- **Status hiện tại:** Existing and verified. Có handler [routes/collaboration.ts:211](../../apps/server/src/routes/collaboration.ts#L211); target cần port collaboration/activity.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Activity[]>(path,token,'GET',body).
 - **Module → Firestore:** collaboration/activity → groups/{gid}/activity/{aid}.
@@ -2618,6 +2618,8 @@ export type Plan = {
   eligibleCount: number;
   requiredYesVotes: number;
   myVote: "YES" | "NO" | null;
+  /** Frozen electorate with each voter's choice (null = not voted yet). Backend ≥ feat/backend-design-gaps. */
+  ballots?: { userId: string; name: string; avatarColor: string; choice: "YES" | "NO" | null; votedAt: string | null }[];
   deadline: string;
   createdAt: string;
 };
@@ -2652,6 +2654,11 @@ export type WeatherSlot = {
   probabilityPct: number | null;
   temperatureC?: number | null;
   windKmh?: number | null;
+  /** Upper median of providers; null when no provider reported it. */
+  humidityPct?: number | null;
+  feelsLikeC?: number | null;
+  /** Majority across providers; the app maps it to its own label/icon (e.g. CLOUDY → "Nhiều mây"). */
+  condition?: WeatherCondition | null;
   level: "NONE" | "LIGHT" | "MODERATE" | "HEAVY" | "UNKNOWN";
   rainVotes: number;
   validSources: number;
@@ -2663,6 +2670,7 @@ export type WeatherSlot = {
     usable: boolean;
   }[];
 };
+export type WeatherCondition = "CLEAR" | "PARTLY_CLOUDY" | "CLOUDY" | "FOG" | "DRIZZLE" | "RAIN" | "HEAVY_RAIN" | "THUNDERSTORM" | "SNOW";
 export type WeatherSummary = {
   demo: boolean;
   fetchedAt: string;
@@ -2703,6 +2711,8 @@ export type Activity = {
   action: string;
   message: string;
   createdAt: string;
+  /** Who did it (current name/colour); null for system entries. Backend ≥ feat/backend-design-gaps. */
+  actor?: { id: string; name: string; avatarColor: string } | null;
 };
 export type RadarData = {
   host: string;
