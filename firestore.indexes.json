@@ -4,18 +4,113 @@
       "collectionGroup": "members",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "joinedAt", "order": "DESCENDING" },
-        { "fieldPath": "groupId", "order": "DESCENDING" }
+        {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "joinedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "groupId",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "comments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "groupId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "placeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "deletedAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "comments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "groupId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "planId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "deletedAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "outbox",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "availableAt",
+          "order": "ASCENDING"
+        }
       ]
     }
   ],
   "fieldOverrides": [
-    { "collectionGroup": "activity", "fieldPath": "beforeData", "indexes": [] },
-    { "collectionGroup": "activity", "fieldPath": "afterData", "indexes": [] },
-    { "collectionGroup": "outbox", "fieldPath": "payload", "indexes": [] },
-    { "collectionGroup": "places", "fieldPath": "description", "indexes": [] },
-    { "collectionGroup": "places", "fieldPath": "visitorInfo", "indexes": [] }
+    {
+      "collectionGroup": "activity",
+      "fieldPath": "beforeData",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "activity",
+      "fieldPath": "afterData",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "outbox",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "places",
+      "fieldPath": "description",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "places",
+      "fieldPath": "visitorInfo",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "comments",
+      "fieldPath": "content",
+      "indexes": []
+    }
   ]
 }

@@ -208,6 +208,12 @@ export class MockDataAdapter implements DataAdapter {
         if (!group.wishlist.some(p => p.id === place.id)) { group.wishlist.push(place); this.log(group, 'WISHLIST_ADDED', `${user.name} đã thêm ${place.name}.`); this.event('wishlist:updated', group.group.id); }
         return group.wishlist;
       }
+      if (tail.startsWith('wishlist/') && method === 'PATCH') {
+        const entry = group.wishlist.find(p => p.id === tail.split('/')[1]) || fail('NOT_FOUND', 'Địa điểm chưa có trong danh sách muốn đi của nhóm.', 404);
+        const note = typeof b.note === 'string' ? b.note.trim() : fail('VALIDATION', 'Ghi chú không hợp lệ.');
+        if (note.length > 500) fail('VALIDATION', 'Ghi chú tối đa 500 ký tự.');
+        group.wishlist = group.wishlist.map(p => p === entry ? { ...p, note } : p); this.event('wishlist:updated', group.group.id); return group.wishlist;
+      }
       if (tail.startsWith('wishlist/') && method === 'DELETE') { group.wishlist = group.wishlist.filter(p => p.id !== tail.split('/')[1]); this.log(group, 'WISHLIST_REMOVED', `${user.name} đã bỏ một điểm khỏi danh sách.`); this.event('wishlist:updated', group.group.id); return group.wishlist; }
       if (tail === 'plans' && method === 'GET') return group.plans.map(p => this.planView(p, user.id));
       if (tail === 'plans/generate' && method === 'POST') {

@@ -20,7 +20,7 @@ for (const endpoint of endpointContracts) {
   });
 }
 test('contract inventory keeps existing endpoint names and marks only password integrations as proposed', () => {
-  assert.equal(endpointContracts.length, 40);
+  assert.equal(endpointContracts.length, 41);
   assert.deepEqual(endpointContracts.filter(e => e.status === 'proposed').map(e => e.path), ['/auth/forgot-password', '/auth/change-password']);
-  assert.equal(new Set(endpointContracts.map(e => e.method + e.path)).size, 40);
+  assert.equal(new Set(endpointContracts.map(e => e.method + e.path)).size, 41);
 });

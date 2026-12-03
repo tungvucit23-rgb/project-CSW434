@@ -1,55 +1,37 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
-import { db, one } from "../db.js";
-import { membership } from "../auth.js";
-import {
-  activity,
-  activitySelect,
-  activityView,
-  commentSelect,
-  commentView,
-  notificationView,
-  placeView,
-  wishlistRows,
-} from "../store.js";
-import { assert, id, route } from "../utils.js";
+import { route } from "../utils.js";
 import { emitGroup } from "../events.js";
 import { key } from "../http/params.js";
+import { collaboration } from "../repositories/index.js";
+import type { CommentTarget } from "../repositories/collaboration/types.js";
 
-/** Wishlist, comments, activity log and notifications. */
+/**
+ * Wishlist, comments, activity log and notifications (storage: collaboration repository).
+ * With SQL the route emits Socket.io events after the write; with Firestore the outbox
+ * written in the same transaction is published instead, so routes stay silent.
+ */
 export const collaborationRoutes = Router();
+const sql = () => collaboration().kind === "sql";
+const pageQuery = z.object({ limit: z.coerce.number().int().min(1).max(300).optional(), cursor: z.string().max(500).optional() });
+const setNextCursor = (res: Response, cursor: string | null) => {
+  if (cursor) res.setHeader("X-Next-Cursor", cursor);
+};
+
 collaborationRoutes.get(
   "/groups/:id/wishlist",
-  route(async (req, res) => {
-    const gid = key(req.params.id);
-    await membership(gid, req.userId);
-    res.json((await wishlistRows(gid)).map(placeView));
-  }),
+  route(async (req, res) => res.json(await collaboration().wishlist(key(req.params.id), req.userId))),
 );
-
 collaborationRoutes.post(
   "/groups/:id/wishlist",
   route(async (req, res) => {
     const gid = key(req.params.id),
-      g = await membership(gid, req.userId),
       { placeId } = z.object({ placeId: z.string() }).parse(req.body);
-    const p = await one<any>("SELECT * FROM places WHERE id=$1", [placeId]);
-    assert(
-      p && p.city_id === g.city_id,
-      400,
-      "Địa điểm phải thuộc thành phố của nhóm.",
-    );
-    const added = (
-      await db.query(
-        "INSERT INTO wishlist_items(id,group_id,place_id,added_by) VALUES($1,$2,$3,$4) ON CONFLICT(group_id,place_id) DO NOTHING RETURNING id",
-        [id(), gid, placeId, req.userId],
-      )
-    ).rows.length > 0;
-    const wishlist = (await wishlistRows(gid)).map(placeView);
-    emitGroup(gid, "wishlist:updated", { wishlist });
-    // Only a real change is logged; adding an existing place again is idempotent.
-    if (added)
-      await activity(gid, req.userId, "WISHLIST_ADDED", `${await actorName(req.userId)} đã thêm ${p.name} vào danh sách muốn đi.`, null, { placeId });
+    const { wishlist, activity } = await collaboration().addToWishlist(gid, req.userId, placeId);
+    if (sql()) {
+      emitGroup(gid, "wishlist:updated", { wishlist });
+      if (activity) emitGroup(gid, "activity:created", activity);
+    }
     res.json(wishlist);
   }),
 );
@@ -57,69 +39,27 @@ collaborationRoutes.delete(
   "/groups/:id/wishlist/:placeId",
   route(async (req, res) => {
     const gid = key(req.params.id);
-    await membership(gid, req.userId);
-    const placeId = key(req.params.placeId);
-    const removed = (
-      await db.query(
-        "DELETE FROM wishlist_items WHERE group_id=$1 AND place_id=$2 RETURNING place_id",
-        [gid, placeId],
-      )
-    ).rows.length > 0;
-    const wishlist = (await wishlistRows(gid)).map(placeView);
-    emitGroup(gid, "wishlist:updated", { wishlist });
-    if (removed) {
-      const place = await one<any>("SELECT name FROM places WHERE id=$1", [placeId]);
-      await activity(gid, req.userId, "WISHLIST_REMOVED", `${await actorName(req.userId)} đã bỏ ${place?.name ?? placeId} khỏi danh sách muốn đi.`, { placeId }, null);
+    const { wishlist, activity } = await collaboration().removeFromWishlist(gid, req.userId, key(req.params.placeId));
+    if (sql()) {
+      emitGroup(gid, "wishlist:updated", { wishlist });
+      if (activity) emitGroup(gid, "activity:created", activity);
     }
     res.json(wishlist);
   }),
 );
 
-const actorName = async (userId: string) =>
-  (await one<any>("SELECT name FROM users WHERE id=$1", [userId]))?.name ?? "Một thành viên";
-/** Short quote for the activity feed; the full comment stays in the comment thread. */
-const snippet = (text: string, max = 80) => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
-};
-async function commentSubject(target: { placeId?: string; planId?: string }) {
-  if (target.placeId) {
-    const place = await one<any>("SELECT name FROM places WHERE id=$1", [target.placeId]);
-    return `về ${place?.name ?? "một địa điểm"}`;
-  }
-  const plan = await one<any>("SELECT version_no FROM plans WHERE id=$1", [target.planId]);
-  return plan ? `về phương án ${plan.version_no}` : "về một phương án";
-}
-
-export async function validateCommentTarget(
-  groupId: string,
-  userId: string,
-  target: { placeId?: string; planId?: string },
-) {
-  const g = await membership(groupId, userId);
-  assert(
-    Number(!!target.placeId) + Number(!!target.planId) === 1,
-    400,
-    "Bình luận phải gắn với đúng một địa điểm hoặc phương án.",
-  );
-  if (target.placeId) {
-    const p = await one<any>(
-      `SELECT p.id FROM places p WHERE p.id=$1 AND p.city_id=$2 AND
-  (EXISTS(SELECT 1 FROM wishlist_items w WHERE w.group_id=$3 AND w.place_id=p.id) OR EXISTS(SELECT 1 FROM plan_items i JOIN plans l ON l.id=i.plan_id WHERE l.group_id=$3 AND i.place_id=p.id))`,
-      [target.placeId, g.city_id, groupId],
-    );
-    assert(p, 404, "Địa điểm chưa thuộc danh sách hoặc lịch của nhóm.");
-  }
-  if (target.planId)
-    assert(
-      await one("SELECT id FROM plans WHERE id=$1 AND group_id=$2", [
-        target.planId,
-        groupId,
-      ]),
-      404,
-      "Phương án không thuộc nhóm.",
-    );
-  return g;
+collaborationRoutes.patch(
+  "/groups/:id/wishlist/:placeId",
+  route(async (req, res) => {
+    const gid = key(req.params.id),
+      { note } = z.object({ note: z.string().trim().max(500) }).parse(req.body);
+    const wishlist = await collaboration().setWishlistNote(gid, req.userId, key(req.params.placeId), note);
+    if (sql()) emitGroup(gid, "wishlist:updated", { wishlist });
+    res.json(wishlist);
+  }),
+);
+export async function validateCommentTarget(groupId: string, userId: string, target: CommentTarget) {
+  await collaboration().validateCommentTarget(groupId, userId, target);
 }
 const commentTarget = z.object({
   placeId: z.string().min(1).optional(),
@@ -129,17 +69,10 @@ const content = z.string().trim().min(1).max(2000);
 collaborationRoutes.get(
   "/groups/:id/comments",
   route(async (req, res) => {
-    const gid = key(req.params.id),
-      target = commentTarget.parse(req.query);
-    await validateCommentTarget(gid, req.userId, target);
-    res.json(
-      (
-        await db.query(
-          `${commentSelect} WHERE c.group_id=$1 AND c.deleted_at IS NULL AND (($2::text IS NOT NULL AND c.place_id=$2) OR ($3::text IS NOT NULL AND c.proposal_plan_id=$3)) ORDER BY c.created_at LIMIT 300`,
-          [gid, target.placeId || null, target.planId || null],
-        )
-      ).rows.map(commentView),
-    );
+    const q = commentTarget.extend(pageQuery.shape).parse(req.query);
+    const page = await collaboration().listComments(key(req.params.id), req.userId, q, q);
+    setNextCursor(res, page.nextCursor);
+    res.json(page.items);
   }),
 );
 collaborationRoutes.post(
@@ -147,105 +80,48 @@ collaborationRoutes.post(
   route(async (req, res) => {
     const gid = key(req.params.id),
       body = commentTarget.extend({ content }).parse(req.body);
-    await validateCommentTarget(gid, req.userId, body);
-    const cid = id();
-    await db.query(
-      "INSERT INTO comments(id,group_id,author_id,place_id,proposal_plan_id,content) VALUES($1,$2,$3,$4,$5,$6)",
-      [
-        cid,
-        gid,
-        req.userId,
-        body.placeId || null,
-        body.planId || null,
-        body.content,
-      ],
-    );
-    const item = commentView(
-      await one(`${commentSelect} WHERE c.id=$1`, [cid]),
-    );
-    emitGroup(gid, "comment:created", item);
-    await activity(gid, req.userId, "COMMENT_CREATED", `${item.userName} đã bình luận ${await commentSubject(body)}: “${snippet(body.content)}”`, null, { commentId: cid, placeId: body.placeId || null, planId: body.planId || null });
-    res.status(201).json(item);
+    const { comment, activity } = await collaboration().createComment(gid, req.userId, body, body.content);
+    if (sql()) {
+      emitGroup(gid, "comment:created", comment);
+      emitGroup(gid, "activity:created", activity);
+    }
+    res.status(201).json(comment);
   }),
 );
 collaborationRoutes.patch(
   "/comments/:id",
   route(async (req, res) => {
-    const cid = key(req.params.id),
-      c = await one<any>(
-        "SELECT * FROM comments WHERE id=$1 AND deleted_at IS NULL",
-        [cid],
-      );
-    assert(c, 404, "Bình luận không tồn tại.");
-    await membership(c.group_id, req.userId);
-    assert(c.author_id === req.userId, 403, "Chỉ tác giả được sửa bình luận.");
     const body = z.object({ content }).parse(req.body);
-    await db.query(
-      "UPDATE comments SET content=$1,edited_at=now() WHERE id=$2",
-      [body.content, cid],
-    );
-    const item = commentView(
-      await one(`${commentSelect} WHERE c.id=$1`, [cid]),
-    );
-    emitGroup(c.group_id, "comment:updated", item);
-    res.json(item);
+    const comment = await collaboration().updateComment(key(req.params.id), req.userId, body.content);
+    if (sql()) emitGroup(comment.groupId, "comment:updated", comment);
+    res.json(comment);
   }),
 );
 collaborationRoutes.delete(
   "/comments/:id",
   route(async (req, res) => {
-    const cid = key(req.params.id),
-      c = await one<any>(
-        "SELECT * FROM comments WHERE id=$1 AND deleted_at IS NULL",
-        [cid],
-      );
-    assert(c, 404, "Bình luận không tồn tại.");
-    await membership(c.group_id, req.userId);
-    assert(c.author_id === req.userId, 403, "Chỉ tác giả được xóa bình luận.");
-    await db.query("UPDATE comments SET deleted_at=now() WHERE id=$1", [cid]);
-    emitGroup(c.group_id, "comment:deleted", { id: cid });
+    const { id, groupId } = await collaboration().deleteComment(key(req.params.id), req.userId);
+    if (sql()) emitGroup(groupId, "comment:deleted", { id });
     res.json({ ok: true });
   }),
 );
-
 collaborationRoutes.get(
   "/groups/:id/activity",
   route(async (req, res) => {
-    const gid = key(req.params.id);
-    await membership(gid, req.userId);
-    res.json(
-      (
-        await db.query(
-          `${activitySelect} WHERE a.group_id=$1 ORDER BY a.created_at DESC LIMIT 100`,
-          [gid],
-        )
-      ).rows.map(activityView),
-    );
+    const page = await collaboration().listActivity(key(req.params.id), req.userId, pageQuery.parse(req.query));
+    setNextCursor(res, page.nextCursor);
+    res.json(page.items);
   }),
 );
 collaborationRoutes.get(
   "/notifications",
-  route(async (req, res) =>
-    res.json(
-      (
-        await db.query(
-          "SELECT * FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200",
-          [req.userId],
-        )
-      ).rows.map(notificationView),
-    ),
-  ),
+  route(async (req, res) => {
+    const page = await collaboration().listNotifications(req.userId, pageQuery.parse(req.query));
+    setNextCursor(res, page.nextCursor);
+    res.json(page.items);
+  }),
 );
 collaborationRoutes.patch(
   "/notifications/:id/read",
-  route(async (req, res) => {
-    const row = (
-      await db.query(
-        "UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING *",
-        [key(req.params.id), req.userId],
-      )
-    ).rows[0];
-    assert(row, 404, "Không tìm thấy thông báo.");
-    res.json(notificationView(row));
-  }),
+  route(async (req, res) => res.json(await collaboration().markNotificationRead(req.userId, key(req.params.id)))),
 );

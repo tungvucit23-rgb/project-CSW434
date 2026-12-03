@@ -28,6 +28,8 @@ export type Place = {
   dataQuality?: string;
   geographyVerified?: boolean;
   sourceUrl?: string;
+  /** Group note on a wishlist entry (only on wishlist responses). */
+  note?: string;
   visitorInfo?: {
     entranceFeeVnd: number | null;
     openingHours: string | null;

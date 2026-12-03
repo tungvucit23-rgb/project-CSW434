@@ -7,8 +7,8 @@ import { HttpError } from "../utils.js";
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 100;
 
-export const pageLimit = (limit?: number) =>
-  Math.min(Math.max(Math.trunc(limit ?? DEFAULT_PAGE), 1), MAX_PAGE);
+export const pageLimit = (limit?: number, fallback: number = DEFAULT_PAGE, max: number = MAX_PAGE) =>
+  Math.min(Math.max(Math.trunc(limit ?? fallback), 1), max);
 
 /** Opaque cursor: last item's sort time (ISO) and ID, base64url-encoded. */
 export const encodeCursor = (t: string, g: string) =>
@@ -23,3 +23,9 @@ export function decodeCursor(cursor?: string): { t: string; g: string } | null {
   } catch {}
   throw new HttpError(400, "Cursor phân trang không hợp lệ.", "VALIDATION_ERROR");
 }
+
+/**
+ * PostgreSQL keeps microseconds but cursors carry milliseconds (ISO). Compare and sort on
+ * the millisecond-truncated value so a page boundary never repeats or skips a row.
+ */
+export const ms = (column: string) => `date_trunc('milliseconds', ${column})`;

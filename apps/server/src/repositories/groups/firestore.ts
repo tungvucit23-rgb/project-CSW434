@@ -81,7 +81,7 @@ const auditFields = (g: DocumentData) => ({
   revision: g.revision,
 });
 
-async function activeMember(tx: Transaction, gid: string, uid: string, leader: boolean) {
+export async function activeMember(tx: Transaction, gid: string, uid: string, leader: boolean) {
   const [member, group] = await Promise.all([tx.get(memberRef(gid, uid)), tx.get(groupRef(gid))]);
   if (!member.exists || member.get("status") !== "ACTIVE" || !group.exists) throw new HttpError(404, NOT_MEMBER);
   if (leader && member.get("role") !== "LEADER")

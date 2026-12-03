@@ -8,13 +8,16 @@ import { seed } from "./seed.js";
 import { ensureKnownProfile, membership, verifyToken } from "./auth.js";
 import { attachEvents } from "./events.js";
 import { startWorker } from "./services.js";
-import { usesFirestore } from "./repositories/index.js";
+import { usesFirestore, usesFirestoreCore } from "./repositories/index.js";
+import { startOutboxPublisher } from "./realtime/outbox.js";
 import { firebaseApp } from "./firebase/admin.js";
 
 // Fail fast on a wrong Firebase setup instead of on the first request.
 if (usesFirestore() || config.authProvider === "firebase") firebaseApp();
 await db.migrate();
 await seed();
+// Firestore mutations queue their Socket.io events; publish them after commit.
+if (usesFirestoreCore()) startOutboxPublisher();
 const http = createServer(app);
 const io = new Server(http, {
   cors: { origin: config.corsOrigins },

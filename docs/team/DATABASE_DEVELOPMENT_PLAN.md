@@ -429,7 +429,7 @@ Query/index: Direct doc get; group subcollection scan bounded cho AI.
 
 ### 7. groups/{gid}/wishlist/{placeId}
 
-Natural key ngăn add trùng; API trả Place[], không metadata này.
+Natural key ngăn add trùng; API trả Place[], không metadata này, trừ `note` (B4, thêm 03/12/2026): mỗi Place trong wishlist có `note`, member sửa qua PATCH /groups/:id/wishlist/:placeId.
 
 Quan hệ: groups, places, users.
 

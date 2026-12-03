@@ -3,7 +3,7 @@ import { db, one } from "../../db.js";
 import { membership, userView } from "../../auth.js";
 import { groupView, recordActivity } from "../../store.js";
 import { assert, dateOnly, HttpError, id, iso } from "../../utils.js";
-import { decodeCursor, encodeCursor, pageLimit } from "../paging.js";
+import { decodeCursor, encodeCursor, ms, pageLimit } from "../paging.js";
 import type { GroupsRepository, PreferencesDto } from "./types.js";
 
 const INVITE_DAYS = 30;
@@ -22,8 +22,8 @@ export const sqlGroups: GroupsRepository = {
     const rows = (
       await db.query(
         `SELECT g.*,c.name AS city_name,m.joined_at FROM groups g JOIN cities c ON c.id=g.city_id JOIN group_members m ON m.group_id=g.id
-         WHERE m.user_id=$1 AND m.status='ACTIVE' AND ($2::timestamptz IS NULL OR (m.joined_at,g.id) < ($2::timestamptz,$3::text))
-         ORDER BY m.joined_at DESC, g.id DESC LIMIT $4`,
+         WHERE m.user_id=$1 AND m.status='ACTIVE' AND ($2::timestamptz IS NULL OR (${ms('m.joined_at')},g.id) < ($2::timestamptz,$3::text))
+         ORDER BY ${ms('m.joined_at')} DESC, g.id DESC LIMIT $4`,
         [uid, after?.t ?? null, after?.g ?? null, limit + 1],
       )
     ).rows;
