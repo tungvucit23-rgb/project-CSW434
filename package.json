@@ -11,6 +11,8 @@
     "test": "npm run test -w @di-chung/server",
     "test:integration": "node scripts/smoke.mjs",
     "test:firebase": "node scripts/firebase-smoke.mjs",
+    "test:api-contract": "tsx scripts/api-contract.mts",
+    "test:api-contract:firebase": "tsx scripts/api-contract.mts --firestore",
     "test:llm": "tsx scripts/llm-contract.mts",
     "test:ui": "node scripts/ui-smoke.mjs",
     "test:map": "node scripts/map-ui.mjs",
