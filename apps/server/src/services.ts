@@ -4,7 +4,6 @@ import { membership } from "./auth.js";
 import {
   activity,
   notifyGroup,
-  recordActivity,
 } from "./store.js";
 import {
   assert,
@@ -38,7 +37,7 @@ export function validateMode(group: any, mode: "demo" | "live") {
   );
 }
 export { planConstraints, sameConstraints } from "./repositories/plans/constraints.js";
-import { planConstraints, sameConstraints } from "./repositories/plans/constraints.js";
+import { planConstraints } from "./repositories/plans/constraints.js";
 export async function generatePlan(
   groupId: string,
   userId: string,
@@ -167,110 +166,23 @@ export async function vote(
   userId: string,
   choice: "YES" | "NO",
 ) {
-  const existing = await one<any>("SELECT * FROM plans WHERE id=$1", [planId]);
-  assert(existing, 404, "Không tìm thấy phương án.");
-  await membership(existing.group_id, userId);
-  const outcome = await db.transaction(async (tx) => {
-    const group = await one<any>(
-      "SELECT * FROM groups WHERE id=$1 FOR UPDATE",
-      [existing.group_id],
-      tx,
-    );
-    const plan = await one<any>(
-      "SELECT * FROM plans WHERE id=$1 FOR UPDATE",
-      [planId],
-      tx,
-    );
-    if (plan.status !== "VOTING")
-      return { error: "Biểu quyết này đã kết thúc.", code: "VOTE_CLOSED" };
-    if (new Date(plan.vote_deadline).getTime() <= Date.now()) {
-      await tx.query("UPDATE plans SET status='EXPIRED' WHERE id=$1", [planId]);
-      return { error: "Biểu quyết đã hết hạn.", code: "VOTE_EXPIRED" };
-    }
-    const ballot = await one<any>(
-      "SELECT * FROM plan_ballots WHERE plan_id=$1 AND user_id=$2",
-      [planId, userId],
-      tx,
-    );
-    assert(
-      ballot,
-      403,
-      "Bạn tham gia sau khi mở biểu quyết nên không thuộc danh sách cử tri.",
-      "NOT_ELIGIBLE",
-    );
-    if (group.current_plan_id !== plan.base_plan_id) {
-      await tx.query("UPDATE plans SET status='STALE' WHERE id=$1", [planId]);
-      return {
-        error: "Lịch nền đã thay đổi. Cần tạo phương án mới.",
-        code: "STALE_BASE",
-      };
-    }
-    if (
-      plan.demo !== (group.mode === "DEMO") ||
-      !sameConstraints(plan.constraints_json, planConstraints(group))
-    ) {
-      await tx.query("UPDATE plans SET status='STALE' WHERE id=$1", [planId]);
-      return {
-        error:
-          "Ràng buộc hoặc chế độ chuyến đi đã thay đổi. Cần tạo phương án mới.",
-        code: "CONSTRAINTS_CHANGED",
-      };
-    }
-    await tx.query(
-      "UPDATE plan_ballots SET choice=$1,voted_at=now() WHERE plan_id=$2 AND user_id=$3",
-      [choice, planId, userId],
-    );
-    const tally = await one<any>(
-      `SELECT count(*) AS eligible,count(*) FILTER(WHERE choice='YES') AS yes,count(*) FILTER(WHERE choice='NO') AS no FROM plan_ballots WHERE plan_id=$1`,
-      [planId],
-      tx,
-    );
-    const required = Math.floor(Number(tally.eligible) / 2) + 1;
-    let applied = false;
-    if (Number(tally.yes) >= required) {
-      await tx.query("UPDATE plans SET status='APPROVED' WHERE id=$1", [
-        planId,
-      ]);
-      await tx.query(
-        "UPDATE groups SET current_plan_id=$1,revision=revision+1,updated_at=now() WHERE id=$2",
-        [planId, group.id],
-      );
-      await tx.query(
-        "UPDATE plans SET status='STALE' WHERE group_id=$1 AND id<>$2 AND status='VOTING'",
-        [group.id, planId],
-      );
-      await tx.query(
-        "UPDATE alerts SET status='RESOLVED' WHERE proposal_plan_id=$1",
-        [planId],
-      );
-      applied = true;
-    } else if (Number(tally.no) > Number(tally.eligible) - required) {
-      await tx.query("UPDATE plans SET status='REJECTED' WHERE id=$1", [
-        planId,
-      ]);
-    }
-    const log = await recordActivity(
-      group.id,
-      userId,
-      applied ? "PLAN_APPLIED" : "PLAN_VOTE",
-      applied
-        ? "Đa số cử tri đã đồng ý; lịch chính thức được cập nhật."
-        : `Một thành viên đã chọn ${choice === "YES" ? "Đồng ý" : "Từ chối"}.`,
-      null,
-      { planId, choice },
-      tx,
-    );
-    return { applied, log };
-  });
-  emitGroup(existing.group_id, "plan:updated", { planId });
-  if ("error" in outcome)
-    throw new HttpError(409, outcome.error!, outcome.code);
-  emitGroup(existing.group_id, "activity:created", outcome.log);
+  const groupId = await plans().groupIdOf(planId);
+  assert(groupId, 404, "Không tìm thấy phương án.");
+  await membership(groupId, userId);
+  const outcome = await plans().castVote(planId, userId, choice);
+  // SQL emits after the write; Firestore published the same events through the outbox.
+  const sql = plans().kind === "sql";
+  if (sql) emitGroup(groupId, "plan:updated", { planId });
+  // EXPIRED/STALE were committed by the transaction; only now is the 409 raised.
+  if ("error" in outcome) throw new HttpError(409, outcome.error, outcome.code);
+  if (sql) emitGroup(groupId, "activity:created", outcome.activity);
   if (outcome.applied) {
-    emitGroup(existing.group_id, "plan:applied", { planId });
-    emitGroup(existing.group_id, "group:updated", {});
+    if (sql) {
+      emitGroup(groupId, "plan:applied", { planId });
+      emitGroup(groupId, "group:updated", {});
+    }
     await notifyGroup(
-      existing.group_id,
+      groupId,
       "Đã chốt lịch",
       "Đa số thành viên đồng ý. Lịch chung đã được cập nhật.",
       "PLAN_APPLIED",
@@ -592,13 +504,10 @@ export async function workerTick(
   const token = await weatherStore().acquireLease("weather-worker", WORKER_ID, config.pollMinutes * 60000 * 2, now);
   if (token === null) return { checkedGroups: 0, failures, skipped: true as const };
   try {
-    const expired = (
-      await db.query(
-        "UPDATE plans SET status='EXPIRED' WHERE status='VOTING' AND vote_deadline<=now() RETURNING id,group_id",
-      )
-    ).rows;
-    for (const plan of expired)
-      emitGroup(plan.group_id, "plan:updated", { planId: plan.id });
+    const expired = await plans().expireDue();
+    if (plans().kind === "sql")
+      for (const plan of expired)
+        emitGroup(plan.groupId, "plan:updated", { planId: plan.id });
   } catch (error) {
     failures.push({ step: "expire", error: workerErrorLabel(error) });
   }

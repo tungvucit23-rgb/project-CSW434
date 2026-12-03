@@ -2,7 +2,7 @@ import { db, one } from "../../db.js";
 import { recordActivity } from "../../store.js";
 import { assert, dateOnly, id, iso, json } from "../../utils.js";
 import { planConstraints, sameConstraints } from "./constraints.js";
-import type { BallotCore, PlanCore, PlansRepository } from "./types.js";
+import { majority, VOTE_MESSAGES, type BallotCore, type PlanCore, type PlansRepository, type VoteOutcome } from "./types.js";
 import { buildPlanView } from "./view.js";
 
 /** Plans on PostgreSQL/PGlite: queries moved unchanged from store.ts and services.generatePlan. */
@@ -102,5 +102,53 @@ export const sqlPlans: PlansRepository = {
       activity = await recordActivity(p.groupId, p.createdBy, "PLAN_PROPOSED", p.activityMessage(version), null, { planId: p.id }, tx);
     });
     return { version, activity };
+  },
+
+  async castVote(planId, userId, choice) {
+    const groupId = (await one<any>("SELECT group_id FROM plans WHERE id=$1", [planId])).group_id;
+    return db.transaction(async (tx): Promise<VoteOutcome> => {
+      const group = await one<any>("SELECT * FROM groups WHERE id=$1 FOR UPDATE", [groupId], tx);
+      const plan = await one<any>("SELECT * FROM plans WHERE id=$1 FOR UPDATE", [planId], tx);
+      if (plan.status !== "VOTING") return { groupId, error: VOTE_MESSAGES.closed, code: "VOTE_CLOSED" };
+      if (new Date(plan.vote_deadline).getTime() <= Date.now()) {
+        await tx.query("UPDATE plans SET status='EXPIRED' WHERE id=$1", [planId]);
+        return { groupId, error: VOTE_MESSAGES.expired, code: "VOTE_EXPIRED" };
+      }
+      const ballot = await one<any>("SELECT * FROM plan_ballots WHERE plan_id=$1 AND user_id=$2", [planId, userId], tx);
+      assert(ballot, 403, VOTE_MESSAGES.notEligible, "NOT_ELIGIBLE");
+      if (group.current_plan_id !== plan.base_plan_id) {
+        await tx.query("UPDATE plans SET status='STALE' WHERE id=$1", [planId]);
+        return { groupId, error: VOTE_MESSAGES.staleBase, code: "STALE_BASE" };
+      }
+      if (plan.demo !== (group.mode === "DEMO") || !sameConstraints(plan.constraints_json, planConstraints(group))) {
+        await tx.query("UPDATE plans SET status='STALE' WHERE id=$1", [planId]);
+        return { groupId, error: VOTE_MESSAGES.constraints, code: "CONSTRAINTS_CHANGED" };
+      }
+      await tx.query("UPDATE plan_ballots SET choice=$1,voted_at=now() WHERE plan_id=$2 AND user_id=$3", [choice, planId, userId]);
+      const tally = await one<any>(
+        "SELECT count(*) AS eligible,count(*) FILTER(WHERE choice='YES') AS yes,count(*) FILTER(WHERE choice='NO') AS no FROM plan_ballots WHERE plan_id=$1",
+        [planId],
+        tx,
+      );
+      const required = majority(Number(tally.eligible));
+      let applied = false,
+        rejected = false;
+      if (Number(tally.yes) >= required) {
+        await tx.query("UPDATE plans SET status='APPROVED' WHERE id=$1", [planId]);
+        await tx.query("UPDATE groups SET current_plan_id=$1,revision=revision+1,updated_at=now() WHERE id=$2", [planId, group.id]);
+        await tx.query("UPDATE plans SET status='STALE' WHERE group_id=$1 AND id<>$2 AND status='VOTING'", [group.id, planId]);
+        await tx.query("UPDATE alerts SET status='RESOLVED' WHERE proposal_plan_id=$1", [planId]);
+        applied = true;
+      } else if (Number(tally.no) > Number(tally.eligible) - required) {
+        await tx.query("UPDATE plans SET status='REJECTED' WHERE id=$1", [planId]);
+        rejected = true;
+      }
+      const activity = await recordActivity(group.id, userId, applied ? "PLAN_APPLIED" : "PLAN_VOTE", applied ? VOTE_MESSAGES.applied : VOTE_MESSAGES.voted(choice), null, { planId, choice }, tx);
+      return { groupId, applied, rejected, activity };
+    });
+  },
+
+  async expireDue() {
+    return (await db.query("UPDATE plans SET status='EXPIRED' WHERE status='VOTING' AND vote_deadline<=now() RETURNING id,group_id")).rows.map((r) => ({ id: r.id, groupId: r.group_id }));
   },
 };

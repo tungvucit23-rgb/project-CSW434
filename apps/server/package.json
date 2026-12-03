@@ -8,7 +8,7 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "test:firestore": "tsx --test --test-concurrency=1 test/firestore.emulator.test.ts test/groups-firestore.emulator.test.ts test/collaboration-firestore.emulator.test.ts test/weather-firestore.emulator.test.ts test/plans-firestore.emulator.test.ts",
+    "test:firestore": "tsx --test --test-concurrency=1 test/firestore.emulator.test.ts test/groups-firestore.emulator.test.ts test/collaboration-firestore.emulator.test.ts test/weather-firestore.emulator.test.ts test/plans-firestore.emulator.test.ts test/voting-firestore.emulator.test.ts",
     "seed:firebase": "tsx src/firebase/seed-cli.ts",
     "test:auth-firebase": "tsx --test test/auth-firebase.emulator.test.ts"
   },

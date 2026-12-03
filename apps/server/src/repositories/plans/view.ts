@@ -1,6 +1,6 @@
 import { placeView } from "../../places.js";
 import { distanceKm } from "../../utils.js";
-import type { BallotCore, GroupFallback, ItemCore, PlanCore } from "./types.js";
+import { majority, type BallotCore, type GroupFallback, type ItemCore, type PlanCore } from "./types.js";
 
 /**
  * Builds the Plan DTO from storage-neutral parts. Both SQL and Firestore call this, so the
@@ -57,7 +57,7 @@ export function buildPlanView(p: PlanCore, itemCores: ItemCore[], placesById: Ma
     yesVotes: ballots.filter((b) => b.choice === "YES").length,
     noVotes: ballots.filter((b) => b.choice === "NO").length,
     eligibleCount: ballots.length,
-    requiredYesVotes: Math.floor(ballots.length / 2) + 1,
+    requiredYesVotes: majority(ballots.length),
     myVote: ballots.find((b) => b.userId === userId)?.choice || null,
     ballots,
     deadline: p.deadline,

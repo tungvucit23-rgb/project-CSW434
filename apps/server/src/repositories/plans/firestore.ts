@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { firestore } from "../../firebase/admin.js";
-import { assert } from "../../utils.js";
+import { assert, HttpError } from "../../utils.js";
 import { placeDocToRow } from "../catalogue/mapping.js";
 import { col, queueEvent, SCHEMA_VERSION, toIso, writeActivity } from "../firestore/common.js";
 import { actorOf, usersByIds } from "../users/firestore.js";
 import { planConstraintsFs, sameConstraints } from "./constraints.js";
-import type { BallotCore, ItemCore, PlanCore, PlansRepository } from "./types.js";
+import { majority, VOTE_MESSAGES, type BallotCore, type ItemCore, type PlanCore, type PlansRepository, type VoteOutcome } from "./types.js";
 import { buildPlanView, byVoterName } from "./view.js";
 
 /**
@@ -151,7 +151,7 @@ export const firestorePlans: PlansRepository = {
           factIds: item.factIds,
         })),
         eligibleCount: eligible.length,
-        requiredYesVotes: Math.floor(eligible.length / 2) + 1,
+        requiredYesVotes: majority(eligible.length),
         yesVotes: 0,
         noVotes: 0,
         createdBy: p.createdBy,
@@ -177,5 +177,101 @@ export const firestorePlans: PlansRepository = {
       queueEvent(tx, { eventName: "activity:created", groupId: p.groupId, entityId: activity.id }, now);
       return { version, activity };
     }, TX);
+  },
+
+  async castVote(planId, userId, choice) {
+    const users = await usersByIds([userId]);
+    const ref = planRef(planId);
+    return firestore().runTransaction(async (tx): Promise<VoteOutcome> => {
+      // 1. Every read before any write (Firestore transaction rule; DB plan "Vote / majority").
+      const plan = await tx.get(ref);
+      if (!plan.exists) throw new HttpError(404, "Không tìm thấy phương án.");
+      const p = plan.data()!;
+      const groupId: string = p.groupId;
+      const groupRef = col("groups").doc(groupId);
+      const [group, member, ballot, competing, alerts] = await Promise.all([
+        tx.get(groupRef),
+        tx.get(col(`groups/${groupId}/members`).doc(userId)),
+        tx.get(ref.collection("votes").doc(userId)),
+        // Index I5: groupId, status — proposals that lose when this one is applied.
+        tx.get(col("plans").where("groupId", "==", groupId).where("status", "==", "VOTING")),
+        tx.get(col(`groups/${groupId}/alerts`).where("planId", "==", planId)),
+      ]);
+      if (!member.exists || member.get("status") !== "ACTIVE") throw new HttpError(404, "Không tìm thấy nhóm hoặc bạn không thuộc nhóm.");
+      const g = group.data()!;
+      const now = Timestamp.now();
+      const changed = (status: string) => {
+        tx.update(ref, { status, updatedAt: now });
+        queueEvent(tx, { eventName: "plan:updated", groupId, entityId: planId, payload: { planId } }, now);
+      };
+      // 2. State, deadline, electorate, base plan and constraints — same order as SQL.
+      if (p.status !== "VOTING") return { groupId, error: VOTE_MESSAGES.closed, code: "VOTE_CLOSED" };
+      if ((p.deadline as Timestamp).toMillis() <= now.toMillis()) {
+        changed("EXPIRED");
+        return { groupId, error: VOTE_MESSAGES.expired, code: "VOTE_EXPIRED" };
+      }
+      if (!ballot.exists) throw new HttpError(403, VOTE_MESSAGES.notEligible, "NOT_ELIGIBLE");
+      if ((g.currentPlanId ?? null) !== (p.basePlanId ?? null)) {
+        changed("STALE");
+        return { groupId, error: VOTE_MESSAGES.staleBase, code: "STALE_BASE" };
+      }
+      if (!!p.demo !== (g.mode === "DEMO") || !sameConstraints(p.constraints, planConstraintsFs(g))) {
+        changed("STALE");
+        return { groupId, error: VOTE_MESSAGES.constraints, code: "CONSTRAINTS_CHANGED" };
+      }
+      // 3. Delta from the previous choice: same choice changes nothing, a switch moves one vote.
+      const before = ballot.get("choice") as "YES" | "NO" | null;
+      const yes = Number(p.yesVotes) - (before === "YES" ? 1 : 0) + (choice === "YES" ? 1 : 0);
+      const no = Number(p.noVotes) - (before === "NO" ? 1 : 0) + (choice === "NO" ? 1 : 0);
+      const eligible = Number(p.eligibleCount);
+      const required = Number(p.requiredYesVotes ?? majority(eligible));
+      if (yes < 0 || no < 0 || yes + no > eligible) throw new HttpError(500, "Số phiếu không nhất quán.", "VOTE_COUNT_INCONSISTENT");
+      // 4. Writes: ballot, counters, outcome.
+      tx.update(ballot.ref, { choice, votedAt: now });
+      const applied = yes >= required,
+        rejected = !applied && no > eligible - required;
+      tx.update(ref, { yesVotes: yes, noVotes: no, status: applied ? "APPROVED" : rejected ? "REJECTED" : "VOTING", updatedAt: now });
+      if (applied) {
+        tx.update(groupRef, { currentPlanId: planId, revision: FieldValue.increment(1), updatedAt: now });
+        for (const other of competing.docs)
+          if (other.id !== planId) {
+            tx.update(other.ref, { status: "STALE", updatedAt: now });
+            queueEvent(tx, { eventName: "plan:updated", groupId, entityId: other.id, payload: { planId: other.id } }, now);
+          }
+        for (const alert of alerts.docs) tx.update(alert.ref, { status: "RESOLVED" });
+      }
+      const activity = writeActivity(
+        tx,
+        groupId,
+        { actor: actorOf(users.get(userId)), action: applied ? "PLAN_APPLIED" : "PLAN_VOTE", message: applied ? VOTE_MESSAGES.applied : VOTE_MESSAGES.voted(choice), entityType: "plan", entityId: planId, after: { planId, choice } },
+        now,
+      );
+      queueEvent(tx, { eventName: "plan:updated", groupId, entityId: planId, payload: { planId } }, now);
+      queueEvent(tx, { eventName: "activity:created", groupId, entityId: activity.id }, now);
+      if (applied) {
+        queueEvent(tx, { eventName: "plan:applied", groupId, entityId: planId, payload: { planId } }, now);
+        queueEvent(tx, { eventName: "group:updated", groupId, entityId: groupId }, now);
+      }
+      return { groupId, applied, rejected, activity };
+    }, TX);
+  },
+
+  async expireDue() {
+    // Index I4: status, deadline. Each plan is re-checked in its own transaction, so a vote
+    // that applied it a moment ago wins over the expiry.
+    const due = await col("plans").where("status", "==", "VOTING").where("deadline", "<=", Timestamp.now()).limit(100).get();
+    const expired: { id: string; groupId: string }[] = [];
+    for (const doc of due.docs) {
+      const done = await firestore().runTransaction(async (tx) => {
+        const fresh = await tx.get(doc.ref);
+        const now = Timestamp.now();
+        if (fresh.get("status") !== "VOTING" || (fresh.get("deadline") as Timestamp).toMillis() > now.toMillis()) return false;
+        tx.update(doc.ref, { status: "EXPIRED", updatedAt: now });
+        queueEvent(tx, { eventName: "plan:updated", groupId: fresh.get("groupId"), entityId: doc.id, payload: { planId: doc.id } }, now);
+        return true;
+      }, TX);
+      if (done) expired.push({ id: doc.id, groupId: doc.get("groupId") });
+    }
+    return expired;
   },
 };

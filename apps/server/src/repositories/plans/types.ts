@@ -73,7 +73,34 @@ export interface PlansRepository {
    * per active member (the frozen electorate), and records PLAN_PROPOSED.
    */
   commitProposal(p: NewProposal): Promise<{ version: number; activity: ActivityItem }>;
+  /**
+   * One ballot change in one transaction (Backend plan stage 8). Order of checks:
+   * VOTING → deadline (persist EXPIRED) → caller's ballot (403 NOT_ELIGIBLE) → base plan
+   * (persist STALE) → constraints/mode (persist STALE). Majority applies the plan, makes it
+   * the group's current plan and stales competing proposals; an unreachable majority rejects it.
+   * Persisted outcomes are returned, not thrown, so the status change commits; the caller
+   * throws the 409 after the transaction.
+   */
+  castVote(planId: string, userId: string, choice: "YES" | "NO"): Promise<VoteOutcome>;
+  /** Marks VOTING plans past their deadline EXPIRED (worker; read/vote also check the deadline). */
+  expireDue(): Promise<{ id: string; groupId: string }[]>;
 }
+
+export type VoteError = "VOTE_CLOSED" | "VOTE_EXPIRED" | "STALE_BASE" | "CONSTRAINTS_CHANGED";
+export type VoteOutcome =
+  | { groupId: string; error: string; code: VoteError }
+  | { groupId: string; applied: boolean; rejected: boolean; activity: ActivityItem };
+/** Vote rule shared by both backends: floor(eligible/2)+1 YES applies; too many NO rejects. */
+export const majority = (eligible: number) => Math.floor(eligible / 2) + 1;
+export const VOTE_MESSAGES = {
+  closed: "Biểu quyết này đã kết thúc.",
+  expired: "Biểu quyết đã hết hạn.",
+  notEligible: "Bạn tham gia sau khi mở biểu quyết nên không thuộc danh sách cử tri.",
+  staleBase: "Lịch nền đã thay đổi. Cần tạo phương án mới.",
+  constraints: "Ràng buộc hoặc chế độ chuyến đi đã thay đổi. Cần tạo phương án mới.",
+  applied: "Đa số cử tri đã đồng ý; lịch chính thức được cập nhật.",
+  voted: (choice: "YES" | "NO") => `Một thành viên đã chọn ${choice === "YES" ? "Đồng ý" : "Từ chối"}.`,
+};
 
 // ---- DTO (unchanged API shape) ----
 export type PlanCore = {
