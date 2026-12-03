@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "test:firestore": "tsx --test test/firestore.emulator.test.ts",
-    "seed:firebase": "tsx src/firebase/seed-cli.ts"
+    "seed:firebase": "tsx src/firebase/seed-cli.ts",
+    "test:auth-firebase": "tsx --test test/auth-firebase.emulator.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",

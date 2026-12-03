@@ -7,6 +7,9 @@ export type FirebaseSettings = {
   projectId?: string;
   authEmulatorHost?: string;
   firestoreEmulatorHost?: string;
+  /** Firebase services this process uses; demo-* projects need an emulator for each. */
+  services?: { auth?: boolean; firestore?: boolean };
+  webApiKey?: string;
 };
 
 /**
@@ -31,9 +34,20 @@ export function validateFirebaseSettings(s: FirebaseSettings) {
       problems.push("Emulator hosts must not be set when NODE_ENV=production.");
     if (s.projectId?.startsWith("demo-"))
       problems.push("A demo-* project cannot be used when NODE_ENV=production.");
-  } else if (s.projectId?.startsWith("demo-") && !s.firestoreEmulatorHost)
+  } else if (s.projectId?.startsWith("demo-")) {
+    const services = s.services ?? { firestore: true };
+    if (services.firestore && !s.firestoreEmulatorHost)
+      problems.push(
+        "demo-* projects only exist in the emulator; set FIRESTORE_EMULATOR_HOST (e.g. 127.0.0.1:8080).",
+      );
+    if (services.auth && !s.authEmulatorHost)
+      problems.push(
+        "demo-* projects only exist in the emulator; set FIREBASE_AUTH_EMULATOR_HOST (e.g. 127.0.0.1:9099).",
+      );
+  }
+  if (s.services?.auth && !s.authEmulatorHost && !s.webApiKey)
     problems.push(
-      "demo-* projects only exist in the emulator; set FIRESTORE_EMULATOR_HOST (e.g. 127.0.0.1:8080).",
+      "AUTH_PROVIDER=firebase needs FIREBASE_WEB_API_KEY (Project settings → Your apps → Web app apiKey).",
     );
   if (problems.length)
     throw new Error(`Firebase configuration invalid:\n- ${problems.join("\n- ")}`);
@@ -46,9 +60,14 @@ let db: Firestore | undefined;
 /** Lazily initialise the Admin SDK. Only called when a Firestore domain is enabled. */
 export function firebaseApp(): App {
   if (app) return app;
-  const settings = {
+  const settings: FirebaseSettings = {
     nodeEnv: process.env.NODE_ENV,
     ...config.firebase,
+    services: {
+      auth: config.authProvider === "firebase",
+      firestore: config.firestoreDomains.size > 0,
+    },
+    webApiKey: config.firebaseWebApiKey,
   };
   const { emulator } = validateFirebaseSettings(settings);
   app =

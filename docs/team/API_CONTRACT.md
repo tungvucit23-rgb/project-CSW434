@@ -4,13 +4,13 @@ Ngày audit 17/11/2026. Nguồn: [DataAdapter](../../apps/mobile/src/api/contrac
 
 ## Quy ước chung
 
-Base URL = EXPO_PUBLIC_API_URL; client thêm /api. Bảng path bên dưới tương đối với /api. Thành công trả JSON domain trực tiếp, **không thêm {data:...}**. GET không có JSON body. Bearer token hiện tại là JWT riêng; đích là Firebase ID token được Admin verify. Public chỉ GET /health và POST /auth/demo, /auth/login, /auth/register; password reset sẽ public khi được thêm.
+Base URL = EXPO_PUBLIC_API_URL; client thêm /api. Bảng path bên dưới tương đối với /api. Thành công trả JSON domain trực tiếp, **không thêm {data:...}**. GET không có JSON body. Bearer token hiện tại là JWT riêng; đích là Firebase ID token được Admin verify. Public chỉ GET /health và POST /auth/demo, /auth/login, /auth/register, /auth/forgot-password. AUTH_PROVIDER=firebase dùng Firebase ID token (khoảng 1 giờ), AuthResult giữ nguyên {token,user}.
 
 Error hiện tại: {error:string,code?:string,details?:{path:string,message:string}[]}. Zod lỗi 400 VALIDATION_ERROR; không có route → 404; JWT lỗi 401 UNAUTHORIZED; leader-required 403 LEADER_REQUIRED; conflict unique SQL 409 có thể thiếu code; lỗi 500 INTERNAL_ERROR. Rate limit trả 429; invalid JSON 400. Missing membership có thể 404 thay vì 403. 422 được dùng cho preferred/planner ID sai và không có điểm để lập lịch. Code trong fixture mock như PLAN_CLOSED/SESSION_EXPIRED không thay tên code production. Error transport NETWORK/TIMEOUT/CANCELLED/INVALID_RESPONSE là client-local.
 
 Ví dụ lỗi thật theo shape: {"error":"Dữ liệu chưa hợp lệ.","code":"VALIDATION_ERROR","details":[{"path":"environment","message":"Invalid option"}]}. Message có thể thay đổi; client phải dùng status/code khi có. Không trả lỗi thành công bằng data mock.
 
-Status ở từng endpoint là bằng chứng **hiện tại**, cột target vẫn yêu cầu migration Firestore. “Existing and verified” chỉ dùng khi đường dẫn nằm trong smoke test thực đã chạy, không có nghĩa mọi nhánh/provider/Firebase được test. “Existing but requires migration” có source handler nhưng chưa có bằng chứng HTTP riêng trong lần audit này. Hai password là “Mock-only / Missing backend”. Các mẫu JSON dưới đây lấy từ fixture/shape đã có, **không phải phản hồi API production vừa gọi**; arrays có thể rút gọn.
+Status ở từng endpoint là bằng chứng **hiện tại**, cột target vẫn yêu cầu migration Firestore. “Existing and verified” chỉ dùng khi đường dẫn nằm trong smoke test thực đã chạy, không có nghĩa mọi nhánh/provider/Firebase được test. “Existing but requires migration” có source handler nhưng chưa có bằng chứng HTTP riêng trong lần audit này. Hai password endpoint đã có handler từ nhánh feat/backend-auth. Các mẫu JSON dưới đây lấy từ fixture/shape đã có, **không phải phản hồi API production vừa gọi**; arrays có thể rút gọn.
 
 ## Ràng buộc phải giữ
 
@@ -79,7 +79,7 @@ Unknown protected paths có thể bị JWT middleware trả 401 trước khi t�
 ### GET /health
 
 - **Mục đích / route:** settings.
-- **Status hiện tại:** Existing and verified. Có handler [routes/system.ts:8](../../apps/server/src/routes/system.ts#L8); target cần port foundation/health.
+- **Status hiện tại:** Existing and verified. Có handler [routes/system.ts:10](../../apps/server/src/routes/system.ts#L10); target cần port foundation/health.
 - **Auth/authorization:** Không cần phiên; vẫn rate-limit/validate. 
 - **Adapter:** request<{status:string;database:string;llmConfigured:boolean;demoEnabled:boolean}>(path,token,'GET',body).
 - **Module → Firestore:** foundation/health → Firestore readiness.
@@ -111,7 +111,7 @@ Response shape minh họa (fixture):
 ### POST /auth/register
 
 - **Mục đích / route:** register.
-- **Status hiện tại:** Existing and verified. Có handler [routes/auth.ts:41](../../apps/server/src/routes/auth.ts#L41); target cần port auth + users.
+- **Status hiện tại:** Existing and verified. Có handler [routes/auth.ts:37](../../apps/server/src/routes/auth.ts#L37); target cần port auth + users.
 - **Auth/authorization:** Không cần phiên; vẫn rate-limit/validate. 
 - **Adapter:** request<AuthResult>(path,token,'POST',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
@@ -154,7 +154,7 @@ Response shape minh họa (fixture):
 ### POST /auth/login
 
 - **Mục đích / route:** login.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:68](../../apps/server/src/routes/auth.ts#L68); target cần port auth + users.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:47](../../apps/server/src/routes/auth.ts#L47); target cần port auth + users.
 - **Auth/authorization:** Không cần phiên; vẫn rate-limit/validate. 
 - **Adapter:** request<AuthResult>(path,token,'POST',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
@@ -237,7 +237,7 @@ Response shape minh họa (fixture):
 ### GET /auth/me
 
 - **Mục đích / route:** profile, home.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:87](../../apps/server/src/routes/auth.ts#L87); target cần port auth + users.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:64](../../apps/server/src/routes/auth.ts#L64); target cần port auth + users.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<User>(path,token,'GET',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
@@ -269,7 +269,7 @@ Response shape minh họa (fixture):
 ### PATCH /auth/me
 
 - **Mục đích / route:** editProfile.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:95](../../apps/server/src/routes/auth.ts#L95); target cần port auth + users.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:72](../../apps/server/src/routes/auth.ts#L72); target cần port auth + users.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<User>(path,token,'PATCH',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
@@ -308,19 +308,21 @@ Response shape minh họa (fixture):
 ### POST /auth/forgot-password
 
 - **Mục đích / route:** forgotPassword.
-- **Status hiện tại:** Mock-only / Missing backend. Không có handler server; chỉ MockDataAdapter và UI. Không gọi đây là API đã triển khai.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:55](../../apps/server/src/routes/auth.ts#L55); target cần port auth + users.
 - **Auth/authorization:** Không cần phiên; vẫn rate-limit/validate. 
 - **Adapter:** request<ActionResult>(path,token,'POST',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
 - **Request params/query:** /auth/forgot-password; :id/:placeId là ID được kiểm quyền; không nhận userId/role để tin làm authority.
 - **Request type:** `PasswordResetInput`.
 - **Response:** `ActionResult` (interfaces bên dưới); HTTP 200 cho thao tác thành công hiện tại, xem handler nếu là operation mới.
-- **Errors:** Đề xuất 400/401/429/503 và 501 nếu chưa hỗ trợ; chưa có nhánh Firebase để xác minh
+- **Errors:** 400/401/403/404/409/429/500 tùy validation/quyền; không phải mọi code đều dùng ở operation này. UNAUTHORIZED (401); handler có thể không có code với bad credential; hai password code chưa có.
 - **Event thực do mutation phát:** Không có (GET không emit; caller tự refresh nếu mutation không phát event).. Các event có điều kiện tùy kết quả; đây không phải lời hứa mọi request đều phát mọi event.
 - **View/target cần subscribe hoặc invalidate:** Không có event bắt buộc; update/refetch theo response. Danh sách từ frontend/mock có thể rộng hơn producer SQL; phần bổ sung là target cần implementation, xem C22.
 - **Mock fixture:** MockDataAdapter public action; sends no email.
 
-**Chức năng:** Yêu cầu khôi phục password qua email, chưa có handler thật.
+**HTTP lỗi theo source operation này:** 400, 429, 501, 503. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
+
+**Chức năng:** Yêu cầu khôi phục password qua email. AUTH_PROVIDER=firebase gửi email qua Firebase Auth và trả cùng một câu cho mọi email (không lộ tài khoản tồn tại); legacy trả 501 NOT_IMPLEMENTED vì không có dịch vụ email.
 
 Request body minh họa:
 
@@ -342,19 +344,21 @@ Response shape minh họa (fixture):
 ### POST /auth/change-password
 
 - **Mục đích / route:** changePassword.
-- **Status hiện tại:** Mock-only / Missing backend. Không có handler server; chỉ MockDataAdapter và UI. Không gọi đây là API đã triển khai.
+- **Status hiện tại:** Existing but requires migration. Có handler [routes/auth.ts:94](../../apps/server/src/routes/auth.ts#L94); target cần port auth + users.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<ActionResult>(path,token,'POST',body).
 - **Module → Firestore:** auth + users → Firebase Authentication; users/{uid}.
 - **Request params/query:** /auth/change-password; :id/:placeId là ID được kiểm quyền; không nhận userId/role để tin làm authority.
 - **Request type:** `ChangePasswordInput`.
 - **Response:** `ActionResult` (interfaces bên dưới); HTTP 200 cho thao tác thành công hiện tại, xem handler nếu là operation mới.
-- **Errors:** Đề xuất 400/401/429/503 và 501 nếu chưa hỗ trợ; chưa có nhánh Firebase để xác minh
+- **Errors:** 400/401/403/404/409/429/500 tùy validation/quyền; không phải mọi code đều dùng ở operation này. UNAUTHORIZED (401); handler có thể không có code với bad credential; hai password code chưa có.
 - **Event thực do mutation phát:** Không có (GET không emit; caller tự refresh nếu mutation không phát event).. Các event có điều kiện tùy kết quả; đây không phải lời hứa mọi request đều phát mọi event.
 - **View/target cần subscribe hoặc invalidate:** Không có event bắt buộc; update/refetch theo response. Danh sách từ frontend/mock có thể rộng hơn producer SQL; phần bổ sung là target cần implementation, xem C22.
 - **Mock fixture:** state.passwords (memory only).
 
-**Chức năng:** Reauthenticate và đổi password, chưa có handler thật.
+**HTTP lỗi theo source operation này:** 400, 401, 403, 429, 503. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
+
+**Chức năng:** Reauthenticate bằng mật khẩu hiện tại rồi đổi password. Firebase: kiểm cùng UID, đổi mật khẩu và thu hồi mọi phiên (token cũ 401). Legacy: đổi hash scrypt; JWT cũ còn hiệu lực đến khi hết hạn. Tài khoản DEMO bị từ chối (403).
 
 Request body minh họa:
 
@@ -419,7 +423,7 @@ Response shape minh họa (fixture):
 ### GET /places
 
 - **Mục đích / route:** discover, filters, map, recommendations, aiSetup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/catalogue.ts:18](../../apps/server/src/routes/catalogue.ts#L18); target cần port catalogue/places.
+- **Status hiện tại:** Existing and verified. Có handler [routes/catalogue.ts:16](../../apps/server/src/routes/catalogue.ts#L16); target cần port catalogue/places.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Place[]>(path,token,'GET',body).
 - **Module → Firestore:** catalogue/places → places/{placeId}.
@@ -475,7 +479,7 @@ Response shape minh họa (fixture):
 ### GET /places/:id
 
 - **Mục đích / route:** placeDetail, map, planItem.
-- **Status hiện tại:** Existing and verified. Có handler [routes/catalogue.ts:45](../../apps/server/src/routes/catalogue.ts#L45); target cần port catalogue/places.
+- **Status hiện tại:** Existing and verified. Có handler [routes/catalogue.ts:30](../../apps/server/src/routes/catalogue.ts#L30); target cần port catalogue/places.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Place>(path,token,'GET',body).
 - **Module → Firestore:** catalogue/places → places/{placeId}.

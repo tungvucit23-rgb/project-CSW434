@@ -5,14 +5,14 @@ import { app, validateCommentTarget } from "./app.js";
 import { config } from "./config.js";
 import { db, one } from "./db.js";
 import { seed } from "./seed.js";
-import { membership, tokenUser } from "./auth.js";
+import { ensureKnownProfile, membership, verifyToken } from "./auth.js";
 import { attachEvents } from "./events.js";
 import { startWorker } from "./services.js";
 import { usesFirestore } from "./repositories/index.js";
 import { firebaseApp } from "./firebase/admin.js";
 
 // Fail fast on a wrong Firebase setup instead of on the first request.
-if (usesFirestore()) firebaseApp();
+if (usesFirestore() || config.authProvider === "firebase") firebaseApp();
 await db.migrate();
 await seed();
 const http = createServer(app);
@@ -23,10 +23,12 @@ const io = new Server(http, {
 attachEvents(io);
 io.use(async (socket, next) => {
   try {
-    const uid = tokenUser(String(socket.handshake.auth?.token || ""));
-    if (!(await one("SELECT id FROM users WHERE id=$1", [uid])))
+    const token = await verifyToken(String(socket.handshake.auth?.token || ""));
+    await ensureKnownProfile(token);
+    if (!(await one("SELECT id FROM users WHERE id=$1", [token.uid])))
       throw new Error();
-    socket.data.userId = uid;
+    socket.data.userId = token.uid;
+    socket.data.expiresAt = token.expiresAt;
     next();
   } catch {
     next(new Error("Phiên đăng nhập không hợp lệ."));
@@ -34,6 +36,13 @@ io.use(async (socket, next) => {
 });
 io.on("connection", (socket) => {
   const uid = socket.data.userId as string;
+  // A socket must not outlive its token: the client reconnects with a fresh token.
+  const ttl = Math.min(Number(socket.data.expiresAt) - Date.now(), 2 ** 31 - 1);
+  if (Number.isFinite(ttl)) {
+    const timer = setTimeout(() => socket.disconnect(true), Math.max(ttl, 0));
+    timer.unref();
+    socket.on("disconnect", () => clearTimeout(timer));
+  }
   void socket.join(`user:${uid}`);
   let typingLast = 0;
   socket.on("group:join", async (payload, ack) => {

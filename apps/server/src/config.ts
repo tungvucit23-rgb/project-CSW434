@@ -40,6 +40,20 @@ function firestoreDomains(): ReadonlySet<FirestoreDomain> {
   return new Set(raw as FirestoreDomain[]);
 }
 
+/**
+ * Identity provider. `legacy` = HS256 JWT + scrypt passwords in SQL (current app).
+ * `firebase` = Firebase Authentication ID tokens; profiles are still stored in the
+ * active users repository (SQL until the users domain moves to Firestore).
+ */
+export const AUTH_PROVIDERS = ["legacy", "firebase"] as const;
+export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
+function authProvider(): AuthProvider {
+  const raw = (process.env.AUTH_PROVIDER || "legacy").trim();
+  if (!(AUTH_PROVIDERS as readonly string[]).includes(raw))
+    throw new Error(`AUTH_PROVIDER must be one of: ${AUTH_PROVIDERS.join(", ")} (got ${raw}).`);
+  return raw as AuthProvider;
+}
+
 export const config = {
   port: Number(process.env.PORT || 4000),
   host: process.env.HOST || "0.0.0.0",
@@ -67,6 +81,8 @@ export const config = {
   pollMinutes: Math.max(1, Number(process.env.WEATHER_POLL_MINUTES || 5)),
   workerEnabled: process.env.ENABLE_WORKER !== "false",
   firestoreDomains: firestoreDomains(),
+  authProvider: authProvider(),
+  firebaseWebApiKey: process.env.FIREBASE_WEB_API_KEY?.trim() || undefined,
   firebase: {
     projectId:
       process.env.GOOGLE_CLOUD_PROJECT?.trim() ||

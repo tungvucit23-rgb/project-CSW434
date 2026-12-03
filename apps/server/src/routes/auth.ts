@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
-import { config } from "../config.js";
 import { db, one } from "../db.js";
-import { signToken, userView } from "../auth.js";
-import { assert, hashPassword, id, route, verifyPassword } from "../utils.js";
+import { userView } from "../auth.js";
+import { accounts } from "../accounts.js";
+import { assert, route } from "../utils.js";
 
 /** Account routes. Public routes are mounted before the auth middleware. */
 export const publicAuthRoutes = Router();
@@ -28,14 +28,10 @@ publicAuthRoutes.post(
   "/auth/demo",
   loginLimit,
   route(async (req, res) => {
-    assert(config.allowDemo, 403, "Đăng nhập DEMO đã tắt.");
     const body = z
       .object({ persona: z.enum(["leader", "member", "third"]).optional() })
       .parse(req.body || {});
-    const uid = `demo-${body.persona || "leader"}`;
-    const user = await one<any>("SELECT * FROM users WHERE id=$1", [uid]);
-    assert(user, 404, "Chưa nạp dữ liệu DEMO.");
-    res.json({ token: signToken(user.id), user: userView(user) });
+    res.json(await accounts().demo(body.persona || "leader"));
   }),
 );
 publicAuthRoutes.post(
@@ -45,42 +41,23 @@ publicAuthRoutes.post(
     const data = credentials
       .extend({ name: z.string().trim().min(2).max(80) })
       .parse(req.body);
-    assert(
-      !data.email.endsWith("@dichung.demo"),
-      400,
-      "Địa chỉ này dành cho tài khoản DEMO.",
-    );
-    assert(
-      !(await one("SELECT id FROM users WHERE email=$1", [data.email])),
-      409,
-      "Email đã được sử dụng.",
-    );
-    const hash = await hashPassword(data.password);
-    const user = (
-      await db.query(
-        "INSERT INTO users(id,name,email,password_hash) VALUES($1,$2,$3,$4) RETURNING *",
-        [id(), data.name, data.email, hash],
-      )
-    ).rows[0];
-    res.status(201).json({ token: signToken(user.id), user: userView(user) });
+    res.status(201).json(await accounts().register(data));
   }),
 );
 publicAuthRoutes.post(
   "/auth/login",
   loginLimit,
   route(async (req, res) => {
-    const data = credentials.parse(req.body);
-    const user = await one<any>("SELECT * FROM users WHERE email=$1", [
-      data.email,
-    ]);
-    assert(
-      user &&
-        !user.email.endsWith("@dichung.demo") &&
-        (await verifyPassword(data.password, user.password_hash)),
-      401,
-      "Email hoặc mật khẩu không đúng.",
-    );
-    res.json({ token: signToken(user.id), user: userView(user) });
+    res.json(await accounts().login(credentials.parse(req.body)));
+  }),
+);
+// Public on purpose (C03): registered before the auth middleware; same answer for every email.
+publicAuthRoutes.post(
+  "/auth/forgot-password",
+  loginLimit,
+  route(async (req, res) => {
+    const { email } = credentials.pick({ email: true }).parse(req.body);
+    res.json(await accounts().forgotPassword(email));
   }),
 );
 
@@ -112,5 +89,18 @@ authRoutes.patch(
     ).rows[0];
     assert(row, 404, "Không tìm thấy tài khoản.");
     res.json(userView(row));
+  }),
+);
+authRoutes.post(
+  "/auth/change-password",
+  loginLimit,
+  route(async (req, res) => {
+    const body = z
+      .object({
+        currentPassword: z.string().min(1).max(128),
+        newPassword: z.string().min(8).max(128),
+      })
+      .parse(req.body);
+    res.json(await accounts().changePassword(req.userId, body));
   }),
 );

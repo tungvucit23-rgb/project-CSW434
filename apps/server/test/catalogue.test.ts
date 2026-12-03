@@ -112,3 +112,29 @@ test("an unknown FIRESTORE_DOMAINS value stops the server at startup", () => {
   assert.doesNotThrow(() => run("catalogue"));
   assert.throws(() => run("catalogue,groups"), /unsupported value\(s\): groups/);
 });
+
+test("Firebase Auth settings: emulator or web API key required, unknown provider stops startup", () => {
+  assert.throws(
+    () => validateFirebaseSettings({ projectId: "demo-di-chung", services: { auth: true } }),
+    /FIREBASE_AUTH_EMULATOR_HOST/,
+  );
+  assert.throws(
+    () => validateFirebaseSettings({ projectId: "di-chung-dev", services: { auth: true } }),
+    /needs FIREBASE_WEB_API_KEY/,
+  );
+  assert.deepEqual(
+    validateFirebaseSettings({ projectId: "di-chung-dev", services: { auth: true }, webApiKey: "public-web-key" }),
+    { emulator: false },
+  );
+  assert.deepEqual(
+    validateFirebaseSettings({ projectId: "demo-di-chung", services: { auth: true }, authEmulatorHost: "127.0.0.1:9099" }),
+    { emulator: true },
+  );
+  const run = (provider: string) =>
+    execFileSync(process.execPath, ["--import", "tsx", "-e", "await import('./src/config.ts')"], {
+      env: { ...process.env, AUTH_PROVIDER: provider, PGLITE_DATA_DIR: ":memory:" },
+      stdio: "pipe",
+    });
+  assert.doesNotThrow(() => run("firebase"));
+  assert.throws(() => run("google"), /AUTH_PROVIDER must be one of: legacy, firebase/);
+});

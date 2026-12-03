@@ -92,3 +92,24 @@ $env:FIRESTORE_DOMAINS='catalogue'; npm.cmd run server
 ```
 
 `seed:firebase` dựng catalogue chuẩn bằng seed SQL trong PGlite bộ nhớ rồi ghi vào Firestore; chạy lại không nhân đôi và không ghi đè địa điểm có nhãn khác `THAM KHẢO:`/`OSM:` (dữ liệu người vận hành). Script từ chối chạy khi không có `FIRESTORE_EMULATOR_HOST`, trừ khi thêm `--allow-production` sau khi owner đồng ý. `GET /api/health` thêm trường `firestore` và trả 503 nếu Firestore không đọc được. Catalogue chỉ dùng truy vấn `cityId ==` và sắp xếp theo document ID nên chưa cần composite index; `firestore.indexes.json` sẽ được bổ sung cùng PR của từng domain.
+
+## Đăng nhập bằng Firebase Authentication
+
+`AUTH_PROVIDER` chọn cách xác thực: `legacy` (mặc định, JWT HS256 + mật khẩu scrypt trong SQL) hoặc `firebase` (Firebase ID token, kiểm bằng Admin SDK với `checkRevoked`). Ứng dụng hiện tại không cần đổi: `POST /auth/login` và `/auth/register` vẫn trả `{token,user}`; với Firebase, `token` là ID token (hết hạn khoảng 1 giờ, contract chưa có refresh — C02). Logic nằm ở `src/accounts.ts` (legacy và Firebase cùng một interface) và `src/firebase/identity.ts` (Firebase Auth REST cho đăng nhập bằng mật khẩu).
+
+- Hồ sơ người dùng vẫn ở bảng SQL `users` (id = Firebase UID, `password_hash='!firebase'`) cho tới khi domain users chuyển Firestore. Hồ sơ được tạo tự động lần đầu một token hợp lệ đến (kể cả người dùng đăng ký qua Firebase SDK phía app). Email trùng với tài khoản legacy khác UID trả 409 `ACCOUNT_CONFLICT`, không tự gộp (C11).
+- `POST /auth/forgot-password` (public): Firebase gửi email đặt lại và trả cùng một câu cho mọi email; legacy trả 501 vì không có dịch vụ email.
+- `POST /auth/change-password`: xác thực lại bằng mật khẩu hiện tại (cùng UID), đổi mật khẩu; Firebase thu hồi mọi phiên cũ (token cũ → 401). Tài khoản DEMO bị từ chối.
+- Socket.io dùng cùng hàm kiểm token và tự ngắt khi token hết hạn; app kết nối lại bằng token mới.
+- `/auth/demo` với Firebase chỉ chạy trên Auth emulator (custom token).
+
+Kiểm tra trên Auth emulator (không cần Java):
+
+```powershell
+firebase emulators:exec --only auth --project demo-di-chung "npm run test:auth-firebase -w @di-chung/server"
+# Toàn bộ kiểm thử tích hợp với token Firebase:
+$env:AUTH_PROVIDER='firebase'; $env:GOOGLE_CLOUD_PROJECT='demo-di-chung'
+firebase emulators:exec --only auth --project demo-di-chung "npm run test:integration"
+```
+
+Với project thật `di-chung-dev`: bật Authentication → Email/Password, đặt `AUTH_PROVIDER=firebase`, `GOOGLE_CLOUD_PROJECT=di-chung-dev`, `FIREBASE_WEB_API_KEY=<apiKey của Web app>` trong `apps/server/.env` (không commit). Kiểm tra thu hồi phiên ở cloud cần Application Default Credentials (`gcloud auth application-default login`).

@@ -1,8 +1,11 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { config } from "./config.js";
+import { getAuth } from "firebase-admin/auth";
 import { one } from "./db.js";
 import { HttpError } from "./utils.js";
+import { firebaseApp } from "./firebase/admin.js";
+import { ensureProfile } from "./repositories/users/sql.js";
 declare global {
   namespace Express {
     interface Request {
@@ -24,24 +27,59 @@ export function signToken(userId: string) {
     audience: "di-chung-app",
   });
 }
-export function tokenUser(token: string) {
-  const payload = jwt.verify(token, config.jwtSecret, {
-    algorithms: ["HS256"],
-    issuer: "di-chung",
-    audience: "di-chung-app",
-  });
-  if (typeof payload === "string" || typeof payload.sub !== "string")
-    throw new HttpError(401, "Phiên đăng nhập không hợp lệ.");
-  return payload.sub;
+export type VerifiedToken = { uid: string; email?: string; name?: string; expiresAt: number };
+
+/**
+ * Verify a Bearer token with the configured provider. Used by HTTP and Socket.io alike.
+ * Firebase: signature, project, expiry, disabled account and revocation are all checked.
+ * The caller's identity always comes from the verified token, never from the request body.
+ */
+export async function verifyToken(token: string): Promise<VerifiedToken> {
+  if (!token) throw new HttpError(401, "Vui lòng đăng nhập lại.", "UNAUTHORIZED");
+  if (config.authProvider === "legacy") {
+    const payload = jwt.verify(token, config.jwtSecret, {
+      algorithms: ["HS256"],
+      issuer: "di-chung",
+      audience: "di-chung-app",
+    });
+    if (typeof payload === "string" || typeof payload.sub !== "string")
+      throw new HttpError(401, "Phiên đăng nhập không hợp lệ.");
+    return { uid: payload.sub, expiresAt: (payload.exp ?? 0) * 1000 };
+  }
+  const decoded = await getAuth(firebaseApp()).verifyIdToken(token, true);
+  return {
+    uid: decoded.uid,
+    email: decoded.email,
+    name: typeof decoded.name === "string" ? decoded.name : undefined,
+    expiresAt: decoded.exp * 1000,
+  };
 }
-export function auth(req: Request, _res: Response, next: NextFunction) {
+
+// UIDs whose profile row is known to exist; avoids a write on every request.
+const knownProfiles = new Set<string>();
+export async function ensureKnownProfile(token: VerifiedToken) {
+  if (config.authProvider === "legacy" || knownProfiles.has(token.uid)) return;
+  await ensureProfile(token);
+  if (knownProfiles.size > 10_000) knownProfiles.clear();
+  knownProfiles.add(token.uid);
+}
+
+export async function auth(req: Request, _res: Response, next: NextFunction) {
+  let token: VerifiedToken;
   try {
     const header = req.headers.authorization;
     if (!header?.startsWith("Bearer ")) throw new Error();
-    req.userId = tokenUser(header.slice(7));
-    next();
+    token = await verifyToken(header.slice(7));
   } catch {
-    next(new HttpError(401, "Vui lòng đăng nhập lại.", "UNAUTHORIZED"));
+    return next(new HttpError(401, "Vui lòng đăng nhập lại.", "UNAUTHORIZED"));
+  }
+  try {
+    // A Firebase user signed up through the client SDK gets a profile on first request.
+    await ensureKnownProfile(token);
+    req.userId = token.uid;
+    next();
+  } catch (error) {
+    next(error);
   }
 }
 export async function membership(
