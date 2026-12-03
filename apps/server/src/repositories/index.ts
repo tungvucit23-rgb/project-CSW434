@@ -2,6 +2,8 @@ import { config } from "../config.js";
 import { sqlCatalogue } from "./catalogue/sql.js";
 import { firestoreCatalogue } from "./catalogue/firestore.js";
 import type { CatalogueRepository } from "./catalogue/types.js";
+import { sqlGroups } from "./groups/sql.js";
+import type { GroupsRepository } from "./groups/types.js";
 
 /**
  * Repository selection. Each domain moves to Firestore in its own PR and is enabled
@@ -11,3 +13,12 @@ export const catalogue = (): CatalogueRepository =>
   config.firestoreDomains.has("catalogue") ? firestoreCatalogue : sqlCatalogue;
 
 export const usesFirestore = () => config.firestoreDomains.size > 0;
+
+/**
+ * Groups, collaboration and voting share transactions (a vote updates the group's current
+ * plan; editing a group stales its proposals), so they switch to Firestore together as the
+ * `core` domain once Backend plan stage 8 (Voting) is done — one cutover, no dual-write.
+ * Until then the Firestore implementation (./groups/firestore.ts) is exercised by the
+ * emulator tests only.
+ */
+export const groups = (): GroupsRepository => sqlGroups;

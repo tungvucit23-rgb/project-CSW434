@@ -121,3 +121,11 @@ Các trường dưới đây **chỉ thêm, không đổi trường cũ**; kiể
 - **Nhật ký hoạt động** (`GET /groups/:id/activity`, sự kiện `activity:created`): mỗi mục có `actor: {id,name,avatarColor} | null` (null cho mục hệ thống). Backend ghi thêm `WISHLIST_ADDED`, `WISHLIST_REMOVED` (chỉ khi danh sách thật sự thay đổi) và `COMMENT_CREATED` (trích tối đa 80 ký tự). `message` đã là câu hoàn chỉnh, ví dụ “Minh Anh đã thêm Vườn hoa Đà Lạt vào danh sách muốn đi.”
 - **Biểu quyết** (`Plan.ballots`): danh sách cử tri đã chốt `{userId,name,avatarColor,choice: "YES"|"NO"|null, votedAt}` để hiện avatar Đồng ý / Không đồng ý / Chưa biểu quyết. Chỉ thành viên nhóm đọc được plan.
 - **Thời tiết** (`WeatherSlot`): `humidityPct`, `feelsLikeC` (trung vị trên giữa các nguồn) và `condition` ∈ CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDERSTORM, SNOW (đa số giữa các nguồn; hòa thì theo thứ tự Open-Meteo → WeatherAPI → Tomorrow.io). Mã của từng nhà cung cấp được ánh xạ trong `src/weather-conditions.ts`; mã không nhận ra là `null`. Dữ liệu DEMO không có ba trường này (null), không bịa số.
+
+## Nhóm trên Firestore (Backend plan stage 4)
+
+`src/repositories/groups/` có `types.ts` (interface), `sql.ts` (logic cũ, chuyển nguyên từ route) và `firestore.ts`. Route chỉ gọi `groups()`; hiện luôn trả bản SQL. Nhóm, cộng tác và biểu quyết dùng chung transaction (vote đổi `currentPlanId`, sửa nhóm làm proposal STALE) nên sẽ chuyển sang Firestore **cùng lúc** ở cuối stage 8 dưới tên domain `core` — một lần cutover, không ghi song song.
+
+Bản Firestore theo Database plan §5: tạo nhóm ghi group + leader + preferences + `uniqueKeys/INVITE_<sha256>` + activity + outbox trong một transaction; tham gia bằng mã không đếm trùng và không tạo trưởng nhóm thứ hai; sửa nhóm last-write-wins có nhật ký ghi đè, đổi ràng buộc làm proposal VOTING thành STALE, đổi mode xóa `currentPlanId`. Hồ sơ người dùng có bản Firestore `users/{uid}` (`repositories/users/firestore.ts`).
+
+`GET /groups` sắp xếp theo thời điểm tham gia mới nhất (cả SQL và Firestore) và hỗ trợ `?limit=&cursor=` với header `X-Next-Cursor`; không truyền thì trả đủ mảng như trước. Index I1 nằm trong `firestore.indexes.json`. Kiểm tra trên emulator: `npm run test:firestore -w @di-chung/server` (chạy tuần tự để các file không xóa dữ liệu của nhau).

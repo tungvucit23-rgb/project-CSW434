@@ -533,7 +533,7 @@ Response shape minh họa (fixture):
 ### GET /groups
 
 - **Mục đích / route:** home, groups.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:15](../../apps/server/src/routes/groups.ts#L15); target cần port groups/membership.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:22](../../apps/server/src/routes/groups.ts#L22); target cần port groups/membership.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Group[]>(path,token,'GET',body).
 - **Module → Firestore:** groups/membership → groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys.
@@ -547,7 +547,7 @@ Response shape minh họa (fixture):
 
 **HTTP lỗi theo source operation này:** 401, 429, 500. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
 
-**Chức năng:** Liệt kê group caller là active member.
+**Chức năng:** Liệt kê group caller là active member, mới tham gia trước. Không có query thì trả đủ mảng (đọc nhiều trang nội bộ). Tùy chọn ?limit=1..100&cursor=: trả một trang và header X-Next-Cursor khi còn trang sau; cursor sai trả 400.
 
 Request body: không có.
 
@@ -577,7 +577,7 @@ Response shape minh họa (fixture):
 ### POST /groups
 
 - **Mục đích / route:** createGroup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:36](../../apps/server/src/routes/groups.ts#L36); target cần port groups/membership.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:53](../../apps/server/src/routes/groups.ts#L53); target cần port groups/membership.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Group>(path,token,'POST',body).
 - **Module → Firestore:** groups/membership → groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys.
@@ -631,7 +631,7 @@ Response shape minh họa (fixture):
 ### POST /groups/join
 
 - **Mục đích / route:** joinGroup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:83](../../apps/server/src/routes/groups.ts#L83); target cần port groups/membership.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:64](../../apps/server/src/routes/groups.ts#L64); target cần port groups/membership.
 - **Auth/authorization:** Chính user đã xác thực; notifications chỉ owner. 
 - **Adapter:** request<Group>(path,token,'POST',body).
 - **Module → Firestore:** groups/membership → groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys.
@@ -679,7 +679,7 @@ Response shape minh họa (fixture):
 ### GET /groups/:id
 
 - **Mục đích / route:** dashboard, members, invite, wishlist, timeline, history, budget, aiSetup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:120](../../apps/server/src/routes/groups.ts#L120); target cần port groups/membership.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:75](../../apps/server/src/routes/groups.ts#L75); target cần port groups/membership.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<GroupDetail>(path,token,'GET',body).
 - **Module → Firestore:** groups/membership → groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys.
@@ -922,7 +922,7 @@ Response shape minh họa (fixture):
 ### PATCH /groups/:id
 
 - **Mục đích / route:** budget, aiSetup.
-- **Status hiện tại:** Requires contract clarification (C17/C21; SQL behavior verified). Có handler [routes/groups.ts:137](../../apps/server/src/routes/groups.ts#L137); target cần port groups/membership.
+- **Status hiện tại:** Requires contract clarification (C17/C21; SQL behavior verified). Có handler [routes/groups.ts:89](../../apps/server/src/routes/groups.ts#L89); target cần port groups/membership.
 - **Auth/authorization:** Firebase UID/JWT hợp lệ + ACTIVE LEADER trong group. 
 - **Adapter:** request<Group>(path,token,'PATCH',body).
 - **Module → Firestore:** groups/membership → groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys.
@@ -973,7 +973,7 @@ Response shape minh họa (fixture):
 ### GET /groups/:id/preferences
 
 - **Mục đích / route:** groupPreferences, aiSetup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:227](../../apps/server/src/routes/groups.ts#L227); target cần port groups/preferences.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:111](../../apps/server/src/routes/groups.ts#L111); target cần port groups/preferences.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Preferences (current user)>(path,token,'GET',body).
 - **Module → Firestore:** groups/preferences → groups/{gid}/preferences/{uid}; groups/members.
@@ -1009,7 +1009,7 @@ Response shape minh họa (fixture):
 ### PATCH /groups/:id/preferences
 
 - **Mục đích / route:** groupPreferences, aiSetup.
-- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:245](../../apps/server/src/routes/groups.ts#L245); target cần port groups/preferences.
+- **Status hiện tại:** Existing and verified. Có handler [routes/groups.ts:117](../../apps/server/src/routes/groups.ts#L117); target cần port groups/preferences.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot. 
 - **Adapter:** request<Preferences>(path,token,'PATCH',body).
 - **Module → Firestore:** groups/preferences → groups/{gid}/preferences/{uid}; groups/members.

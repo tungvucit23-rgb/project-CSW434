@@ -60,7 +60,7 @@ Danh sách field/index chi tiết trong từng collection ở phần schema. Cá
 
 | Mã | Scope | Query cần phục vụ |
 |---|---|---|
-| I1 | collection group `members` | userId ASC, status ASC, joinedAt ASC → GET groups của caller |
+| I1 | collection group `members` | userId ASC, status ASC, joinedAt DESC, groupId DESC → GET groups của caller, mới tham gia trước, phân trang bằng cursor (joinedAt, groupId). **Đã có trong `firestore.indexes.json`** |
 | I2 | `places` | cityId ASC, catalogVisible ASC, name ASC → catalogue, backend page-internal |
 | I3 | `plans` | groupId ASC, version DESC → history/group detail |
 | I4 | `plans` | status ASC, deadline ASC → worker expiry |
