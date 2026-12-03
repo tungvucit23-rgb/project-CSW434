@@ -165,6 +165,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "plans",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "groupId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "version",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -216,6 +230,31 @@
     {
       "collectionGroup": "forecastVerifications",
       "fieldPath": "evidence",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "plans",
+      "fieldPath": "items",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "plans",
+      "fieldPath": "constraints",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "aiExecutions",
+      "fieldPath": "inputFacts",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "aiExecutions",
+      "fieldPath": "output",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "aiExecutions",
+      "fieldPath": "validationErrors",
       "indexes": []
     }
   ]

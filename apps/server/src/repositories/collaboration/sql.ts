@@ -1,6 +1,6 @@
 import { db, one } from "../../db.js";
 import { membership } from "../../auth.js";
-import { activitySelect, activityView, commentSelect, commentView, notificationView, placeView, recordActivity } from "../../store.js";
+import { activitySelect, activityView, commentSelect, commentView, notificationView, placeView, recordActivity, wishlistRows } from "../../store.js";
 import { assert, id } from "../../utils.js";
 import { decodeCursor, encodeCursor, ms, pageLimit } from "../paging.js";
 import { PAGE, type CollaborationRepository, type CommentTarget } from "./types.js";
@@ -45,6 +45,9 @@ export const sqlCollaboration: CollaborationRepository = {
   async wishlist(gid, uid) {
     await membership(gid, uid);
     return wishlistView(gid);
+  },
+  async wishlistPlaceRows(gid) {
+    return wishlistRows(gid);
   },
   async addToWishlist(gid, uid, placeId) {
     const g = await membership(gid, uid);

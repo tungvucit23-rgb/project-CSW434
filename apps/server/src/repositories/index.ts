@@ -6,6 +6,9 @@ import { sqlGroups } from "./groups/sql.js";
 import type { GroupsRepository } from "./groups/types.js";
 import { sqlCollaboration } from "./collaboration/sql.js";
 import { sqlWeather } from "./weather/sql.js";
+import { sqlPlans } from "./plans/sql.js";
+import type { PlansRepository } from "./plans/types.js";
+import { sqlAiExecutions, type AiExecutionsRepository } from "./ai/executions.js";
 import type { WeatherRepository } from "./weather/types.js";
 import type { CollaborationRepository } from "./collaboration/types.js";
 
@@ -31,3 +34,7 @@ export const collaboration = (): CollaborationRepository => sqlCollaboration;
 export const usesFirestoreCore = () => false;
 /** Weather storage; joins the `core` switch (its alerts and notifications live under groups). */
 export const weatherStore = (): WeatherRepository => sqlWeather;
+/** Plans and their electorate (stage 6 commit, stage 8 voting); part of `core`. */
+export const plans = (): PlansRepository => sqlPlans;
+/** AI execution audit log; follows `core` (planner runs reference groups). */
+export const aiExecutions = (): AiExecutionsRepository => sqlAiExecutions;

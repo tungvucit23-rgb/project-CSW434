@@ -1,14 +1,15 @@
 import { responsesJson } from './llm.js';
 import { categoryCode, styleMatches } from './travel-facts.js';
 import { z } from "zod";
-import { db } from "./db.js";
+import { aiExecutions } from "./repositories/index.js";
+/** Prompt/validator version recorded with each AI attempt. */
+export const PROMPT_VERSION = "planner-v1";
 import { config } from "./config.js";
 import {
   atHour,
   dateOnly,
   HttpError,
   id,
-  json,
   travelMinutes,
 } from "./utils.js";
 import { hasConsensus, type WeatherSummary } from "./weather.js";
@@ -92,6 +93,8 @@ export type PlannerContext = {
   demo: boolean;
   trigger?: any;
   preferences?: any[];
+  /** Caller who asked for the plan (audit only). */
+  userId?: string;
 };
 export function minuteOf(date: string, time: any) {
   return Math.round(
@@ -435,19 +438,21 @@ export async function makeProposal(ctx: PlannerContext) {
       try {
         raw = await responsesJson({ name: 'group_trip_plan', schema: outputSchema, instructions: SYSTEM_PROMPT + '\nMỗi lượt tham quan phải nằm trọn trong một openingWindows, không đi xuyên giờ nghỉ. informationStatus ASSUMED là giả định kỹ thuật, không được diễn đạt là giá/giờ đã xác minh. EXTREME_INDOOR chỉ dùng khi weather fact được tham chiếu có gió hoặc nhiệt độ đạt ngưỡng bất lợi của ứng dụng.', context: input, previousValidationError: lastError });
         result = validateOutput(raw, input);
-        await db.query(
-          `INSERT INTO llm_runs(id,group_id,task,model,prompt_version,input_json,output_json,attempt_no,status,demo_run_id) VALUES($1,$2,$3,$4,'planner-v1',$5::jsonb,$6::jsonb,$7,'VALID',$8)`,
-          [
-            llmRunId,
-            ctx.group.id,
-            ctx.task,
-            config.openaiModel,
-            json(input),
-            json(raw),
-            attempt,
-            ctx.demo ? "llm-demo" : null,
-          ],
-        );
+        await aiExecutions().record({
+          id: llmRunId,
+          groupId: ctx.group.id,
+          userId: ctx.userId ?? null,
+          task: ctx.task,
+          model: config.openaiModel,
+          promptVersion: PROMPT_VERSION,
+          inputFacts: input,
+          output: raw,
+          validationErrors: [],
+          attemptNo: attempt,
+          status: "VALID",
+          engine: "LLM",
+          demoRunId: ctx.demo ? "llm-demo" : null,
+        });
         return {
           ...result,
           engine: "LLM" as const,
@@ -464,20 +469,21 @@ export async function makeProposal(ctx: PlannerContext) {
           )
             ? error.message.slice(0, 1000)
             : "LLM_REQUEST_OR_JSON_ERROR";
-        await db.query(
-          `INSERT INTO llm_runs(id,group_id,task,model,prompt_version,input_json,output_json,validation_errors,attempt_no,status,demo_run_id) VALUES($1,$2,$3,$4,'planner-v1',$5::jsonb,$6::jsonb,$7::jsonb,$8,'INVALID',$9)`,
-          [
-            llmRunId,
-            ctx.group.id,
-            ctx.task,
-            config.openaiModel,
-            json(input),
-            raw ? json(raw) : null,
-            json([lastError]),
-            attempt,
-            ctx.demo ? "llm-demo" : null,
-          ],
-        );
+        await aiExecutions().record({
+          id: llmRunId,
+          groupId: ctx.group.id,
+          userId: ctx.userId ?? null,
+          task: ctx.task,
+          model: config.openaiModel,
+          promptVersion: PROMPT_VERSION,
+          inputFacts: input,
+          output: raw,
+          validationErrors: [lastError],
+          attemptNo: attempt,
+          status: "INVALID",
+          engine: "LLM",
+          demoRunId: ctx.demo ? "llm-demo" : null,
+        });
       }
     }
   }

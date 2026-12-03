@@ -110,6 +110,9 @@ export const sqlGroups: GroupsRepository = {
     const row = await one<any>("SELECT preferences FROM group_members WHERE group_id=$1 AND user_id=$2", [gid, uid]);
     return prefsView(row.preferences);
   },
+  async activePreferences(gid) {
+    return (await db.query("SELECT preferences FROM group_members WHERE group_id=$1 AND status='ACTIVE' ORDER BY user_id", [gid])).rows.map((r) => prefsView(r.preferences));
+  },
   async setPreferences(gid, uid, body) {
     const group = await membership(gid, uid);
     const allowed = (await db.query("SELECT DISTINCT category FROM places WHERE city_id=$1", [group.city_id])).rows.map((p) => p.category);

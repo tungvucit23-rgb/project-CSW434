@@ -1,9 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
-import { one } from "../db.js";
 import { membership } from "../auth.js";
-import { plansView, planView } from "../store.js";
+import { plans } from "../repositories/index.js";
 import { assert, route } from "../utils.js";
 import { generatePlan, vote } from "../services.js";
 import { recommend } from "../recommendations.js";
@@ -17,18 +16,17 @@ planRoutes.get(
   route(async (req, res) => {
     const gid = key(req.params.id);
     await membership(gid, req.userId);
-    res.json(await plansView(gid, req.userId));
+    res.json(await plans().listForGroup(gid, req.userId));
   }),
 );
 planRoutes.get(
   "/plans/:id",
   route(async (req, res) => {
-    const p = await one<any>("SELECT * FROM plans WHERE id=$1", [
-      key(req.params.id),
-    ]);
-    assert(p, 404, "Không tìm thấy phương án.");
-    await membership(p.group_id, req.userId);
-    res.json(await planView(p, req.userId));
+    const planId = key(req.params.id);
+    const groupId = await plans().groupIdOf(planId);
+    assert(groupId, 404, "Không tìm thấy phương án.");
+    await membership(groupId, req.userId);
+    res.json(await plans().get(planId, req.userId));
   }),
 );
 

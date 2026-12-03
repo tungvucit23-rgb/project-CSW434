@@ -1,3 +1,4 @@
+import type { PlaceRow } from "../catalogue/types.js";
 import type { placeView } from "../../places.js";
 import type { ActivityItem } from "../groups/types.js";
 
@@ -44,6 +45,8 @@ export type PageRequest = { limit?: number; cursor?: string };
 export interface CollaborationRepository {
   readonly kind: "sql" | "firestore";
   wishlist(groupId: string, uid: string): Promise<WishlistItemDto[]>;
+  /** Catalogue rows of the wishlist, oldest first (planner/report input; no membership check). */
+  wishlistPlaceRows(groupId: string): Promise<PlaceRow[]>;
   addToWishlist(groupId: string, uid: string, placeId: string): Promise<{ wishlist: WishlistItemDto[]; activity: ActivityItem | null }>;
   removeFromWishlist(groupId: string, uid: string, placeId: string): Promise<{ wishlist: WishlistItemDto[]; activity: ActivityItem | null }>;
   /** B4: any active member may edit the shared note of a wishlist place. */

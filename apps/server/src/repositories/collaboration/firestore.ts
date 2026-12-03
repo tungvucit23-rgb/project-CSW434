@@ -23,12 +23,13 @@ const placeRef = (id: string) => col("places").doc(id);
 const commentRef = (id: string) => col("comments").doc(id);
 const notifRef = (uid: string, id: string) => col(`users/${uid}/notifications`).doc(id);
 
-async function wishlistView(gid: string): Promise<WishlistItemDto[]> {
+async function wishlistEntries(gid: string) {
   const wishes = (await col(`groups/${gid}/wishlist`).orderBy("createdAt").orderBy(FieldPath.documentId()).get()).docs;
   const places = wishes.length ? await firestore().getAll(...wishes.map((w) => placeRef(w.id))) : [];
-  return wishes.flatMap((w, i) =>
-    places[i].exists ? [{ ...placeView(placeDocToRow(places[i].id, places[i].data()!)), note: String(w.get("note") ?? "") }] : [],
-  );
+  return wishes.flatMap((w, i) => (places[i].exists ? [{ row: placeDocToRow(places[i].id, places[i].data()!), note: String(w.get("note") ?? "") }] : []));
+}
+async function wishlistView(gid: string): Promise<WishlistItemDto[]> {
+  return (await wishlistEntries(gid)).map((e) => ({ ...placeView(e.row), note: e.note }));
 }
 
 /** Keyset page over (timestamp field, document ID). Timestamps are written with millisecond precision. */
@@ -90,6 +91,10 @@ export const firestoreCollaboration: CollaborationRepository = {
   async wishlist(gid, uid) {
     await firestoreGroups.getForMember(gid, uid);
     return wishlistView(gid);
+  },
+
+  async wishlistPlaceRows(gid) {
+    return (await wishlistEntries(gid)).map((e) => e.row);
   },
 
   async addToWishlist(gid, uid, placeId) {

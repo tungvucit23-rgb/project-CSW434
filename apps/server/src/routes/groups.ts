@@ -1,12 +1,11 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { config } from "../config.js";
-import { plansView, planView } from "../store.js";
 import { assert, route } from "../utils.js";
 import { emitGroup } from "../events.js";
 import { TRAVEL_STYLES } from "../travel-facts.js";
 import { key } from "../http/params.js";
-import { collaboration, groups } from "../repositories/index.js";
+import { collaboration, groups, plans } from "../repositories/index.js";
 import type { ActivityItem } from "../repositories/groups/types.js";
 
 /** Groups, membership, invite join and member preferences (storage: groups repository). */
@@ -79,13 +78,13 @@ groupRoutes.get(
   route(async (req, res) => {
     const gid = key(req.params.id);
     const group = await groups().getForMember(gid, req.userId);
-    const [members, wishlist, plans, currentPlan] = await Promise.all([
+    const [members, wishlist, history, currentPlan] = await Promise.all([
       groups().members(gid),
       collaboration().wishlist(gid, req.userId),
-      plansView(gid, req.userId),
-      group.currentPlanId ? planView(group.currentPlanId, req.userId) : Promise.resolve(null),
+      plans().listForGroup(gid, req.userId),
+      group.currentPlanId ? plans().get(group.currentPlanId, req.userId) : Promise.resolve(null),
     ]);
-    res.json({ group, members, wishlist, plans, currentPlan });
+    res.json({ group, members, wishlist, plans: history, currentPlan });
   }),
 );
 groupRoutes.patch(

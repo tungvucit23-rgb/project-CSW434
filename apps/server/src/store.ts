@@ -1,8 +1,7 @@
 import { db, one, type Queryable } from "./db.js";
 import { userView } from "./auth.js";
-import { dateOnly, distanceKm, id, iso, json } from "./utils.js";
+import { dateOnly, id, iso, json } from "./utils.js";
 import { emitGroup, emitUser } from "./events.js";
-import { placeView } from './places.js';
 export { placeView } from './places.js';
 export const cityView = (c: any) => ({
   id: c.id,
@@ -53,97 +52,6 @@ export async function wishlistRows(groupId: string, q: Queryable = db) {
       [groupId],
     )
   ).rows;
-}
-export async function planItemsRows(planId: string, q: Queryable = db) {
-  return (
-    await q.query(
-      "SELECT i.*,p.latitude,p.longitude FROM plan_items i JOIN places p ON p.id=i.place_id WHERE i.plan_id=$1 ORDER BY position",
-      [planId],
-    )
-  ).rows;
-}
-export async function planView(plan: any, userId: string, q: Queryable = db) {
-  const p =
-    typeof plan === "string"
-      ? await one<any>("SELECT * FROM plans WHERE id=$1", [plan], q)
-      : plan;
-  if (!p) return null;
-  const itemRows = (
-    await q.query(
-      "SELECT * FROM plan_items WHERE plan_id=$1 ORDER BY position",
-      [p.id],
-    )
-  ).rows;
-  const places = (
-    await q.query("SELECT * FROM places WHERE id=ANY($1::text[])", [
-      itemRows.map((i) => i.place_id),
-    ])
-  ).rows;
-  const items = itemRows.map((i) => ({
-    id: i.id,
-    placeId: i.place_id,
-    place: placeView(places.find((p) => p.id === i.place_id)),
-    position: i.position,
-    startTime: iso(i.starts_at),
-    endTime: iso(i.ends_at),
-    travelMin: i.travel_from_prev_min,
-    costVnd: i.estimated_cost_vnd,
-    reason: i.reason,
-    factIds: i.fact_refs,
-  }));
-  // The frozen electorate with each voter's current name; only group members can read a plan.
-  const ballots = (
-    await q.query(
-      "SELECT b.*,u.name,u.avatar_color FROM plan_ballots b JOIN users u ON u.id=b.user_id WHERE b.plan_id=$1 ORDER BY u.name,b.user_id",
-      [p.id],
-    )
-  ).rows;
-  const constraints = p.constraints_json || {};
-  const tripGroup = !constraints.cityId || !constraints.tripDate ? await one<any>('SELECT * FROM groups WHERE id=$1', [p.group_id], q) : null;
-  const tripContext = { cityId: constraints.cityId || tripGroup?.city_id, tripDate: constraints.tripDate || (items[0] ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(items[0].startTime)) : dateOnly(tripGroup?.trip_date)), startHour: constraints.startHour ?? tripGroup?.start_hour, endHour: constraints.endHour ?? tripGroup?.end_hour, budgetPerPersonVnd: constraints.budgetPerPersonVnd ?? tripGroup?.budget_per_person_vnd };
-  let straightLineKm = 0;
-  for (let i = 1; i < items.length; i++) if (items[i - 1].place.geographyVerified && items[i].place.geographyVerified) straightLineKm += distanceKm(items[i - 1].place, items[i].place);
-  return {
-    id: p.id,
-    groupId: p.group_id,
-    tripContext,
-    totalDurationMin: items.length ? Math.round((Date.parse(items.at(-1)!.endTime) - Date.parse(items[0].startTime)) / 60000) : 0,
-    totalTravelMin: items.reduce((sum, item) => sum + item.travelMin, 0),
-    unknownCostCount: items.filter(item => item.place.visitorInfo.entranceFeeVnd == null).length,
-    route: { kind: 'STRAIGHT_LINE', straightLineKm: Math.round(straightLineKm * 100) / 100, unmappedPlaceIds: items.filter(item => !item.place.geographyVerified).map(item => item.placeId), travelTimePolicy: 'Haversine*1.3;25km/h;+5min;rounded5;not live driving directions' },
-    version: p.version_no,
-    basePlanId: p.base_plan_id,
-    kind: p.kind,
-    status: p.status,
-    engine: p.engine,
-    demo: p.demo,
-    summary: p.summary,
-    items,
-    totalCostVnd: items.reduce((n, i) => n + i.costVnd, 0),
-    yesVotes: ballots.filter((b) => b.choice === "YES").length,
-    noVotes: ballots.filter((b) => b.choice === "NO").length,
-    eligibleCount: ballots.length,
-    requiredYesVotes: Math.floor(ballots.length / 2) + 1,
-    myVote: ballots.find((b) => b.user_id === userId)?.choice || null,
-    ballots: ballots.map((b) => ({
-      userId: b.user_id,
-      name: b.name,
-      avatarColor: b.avatar_color,
-      choice: (b.choice as "YES" | "NO" | null) ?? null,
-      votedAt: b.voted_at ? iso(b.voted_at) : null,
-    })),
-    deadline: iso(p.vote_deadline),
-    createdAt: iso(p.created_at),
-  };
-}
-export async function plansView(groupId: string, userId: string) {
-  const rows = (
-    await db.query(
-      "SELECT * FROM plans WHERE group_id=$1 ORDER BY version_no DESC",
-      [groupId],
-    )
-  ).rows;
-  return Promise.all(rows.map((p) => planView(p, userId)));
 }
 export const commentView = (c: any) => ({
   id: c.id,

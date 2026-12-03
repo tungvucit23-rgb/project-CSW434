@@ -4,10 +4,7 @@ import { membership } from "./auth.js";
 import {
   activity,
   notifyGroup,
-  planItemsRows,
-  planView,
   recordActivity,
-  wishlistRows,
 } from "./store.js";
 import {
   assert,
@@ -17,7 +14,6 @@ import {
   HttpError,
   id,
   iso,
-  json,
 } from "./utils.js";
 import { emitGroup } from "./events.js";
 import {
@@ -31,7 +27,7 @@ import {
 import { makeProposal, minuteOf } from "./planner.js";
 import { planningPlace } from './travel-facts.js';
 import { placeView } from './places.js';
-import { weatherStore } from "./repositories/index.js";
+import { catalogue, collaboration, groups, plans, weatherStore } from "./repositories/index.js";
 import { REPORT } from "./repositories/weather/types.js";
 
 export function validateMode(group: any, mode: "demo" | "live") {
@@ -41,21 +37,8 @@ export function validateMode(group: any, mode: "demo" | "live") {
     "Giả lập chỉ dùng trong nhóm DEMO đã được cho phép.",
   );
 }
-export function planConstraints(group: any) {
-  return {
-    cityId: group.city_id,
-    tripDate: dateOnly(group.trip_date),
-    startHour: group.start_hour,
-    endHour: group.end_hour,
-    budgetPerPersonVnd: group.budget_per_person_vnd,
-    mode: group.mode,
-  };
-}
-export const sameConstraints = (a: any, b: any) =>
-  !!a &&
-  !!b &&
-  Object.keys(a).length === Object.keys(b).length &&
-  Object.keys(b).every((key) => a[key] === b[key]);
+export { planConstraints, sameConstraints } from "./repositories/plans/constraints.js";
+import { planConstraints, sameConstraints } from "./repositories/plans/constraints.js";
 export async function generatePlan(
   groupId: string,
   userId: string,
@@ -79,15 +62,18 @@ export async function generatePlan(
     "MODE_MISMATCH",
   );
   const constraints = planConstraints(group);
-  const wish = await wishlistRows(groupId);
-  let requested = wish;
+  const wish = await collaboration().wishlistPlaceRows(groupId);
+  let requested: any[] = wish;
   if (options?.placeIds) {
-    requested = (await db.query('SELECT * FROM places WHERE city_id=$1 AND id=ANY($2::text[]) ORDER BY id', [group.city_id, options.placeIds])).rows;
+    // Explicit picks may include retired places (deep links); they must be in the group's city.
+    requested = (await Promise.all(options.placeIds.map((pid) => catalogue().getPlace(pid))))
+      .filter((p): p is NonNullable<typeof p> => !!p && p.city_id === group.city_id)
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     assert(new Set(options.placeIds).size === options.placeIds.length && requested.length === options.placeIds.length && requested.every(p => placeView(p).geographyVerified), 422, 'Điểm chọn phải có tọa độ nguồn, không trùng và cùng thành phố của nhóm.', 'INVALID_PLANNER_PLACES');
   }
   assert(requested.length > 0, 422, "Hãy thêm địa điểm vào danh sách chung hoặc chọn điểm có tọa độ nguồn.");
   const current = group.current_plan_id
-    ? await planItemsRows(group.current_plan_id)
+    ? await plans().items(group.current_plan_id)
     : [];
   assert(task !== 'RAIN_CHANGE' || current.every(i => dateOnly(i.starts_at) === dateOnly(group.trip_date)), 422, 'Lịch hiện tại khác ngày chuyến đi. Hãy tạo phương án mới thay vì điều chỉnh vì mưa.', 'RAIN_CHANGE_DATE_MISMATCH');
   assert(
@@ -97,18 +83,11 @@ export async function generatePlan(
   );
   let places = requested;
   if (task === "RAIN_CHANGE") {
-    // Alternative indoor stops still come from the city database, never from the LLM.
-    const alternatives = (
-      await db.query(
-        `SELECT * FROM places WHERE city_id=$1 AND environment='INDOOR' ORDER BY price_vnd,id LIMIT 8`,
-        [group.city_id],
-      )
-    ).rows;
-    const fixedPlaces = (
-      await db.query("SELECT * FROM places WHERE id=ANY($1::text[])", [
-        current.map((i) => i.place_id),
-      ])
-    ).rows;
+    // Alternative indoor stops still come from the city catalogue, never from the LLM.
+    const alternatives = (await catalogue().listPlaces({ cityId: group.city_id, environment: "INDOOR" }))
+      .sort((a, b) => a.price_vnd - b.price_vnd || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, 8);
+    const fixedPlaces = (await Promise.all([...new Set(current.map((i) => i.place_id))].map((pid) => catalogue().getPlace(pid)))).filter((p) => !!p);
     places = [
       ...new Map(
         [...requested, ...alternatives, ...fixedPlaces].map((p) => [p.id, p]),
@@ -116,12 +95,7 @@ export async function generatePlan(
     ];
   }
   const weather = bundle || (await getWeather(group, mode));
-  const prefs = (
-    await db.query(
-      "SELECT preferences FROM group_members WHERE group_id=$1 AND status=$2",
-      [groupId, "ACTIVE"],
-    )
-  ).rows.map((r) => r.preferences);
+  const prefs = await groups().activePreferences(groupId);
   // Keep the LLM input compact. Explicit selections are bounded by the API; large wishlists
   // are shortlisted deterministically, with current-plan places retained for locked prefixes.
   if (places.length > 20) {
@@ -135,6 +109,7 @@ export async function generatePlan(
     (mode === "demo"
       ? new Date(atHour(dateOnly(group.trip_date), group.start_hour))
       : new Date());
+  // AI generation happens here, outside any transaction.
   const draft = await makeProposal({
     group,
     places,
@@ -145,89 +120,38 @@ export async function generatePlan(
     demo: mode === "demo",
     trigger: options?.trigger,
     preferences: prefs,
+    userId,
   });
-  const planId = id(),
-    demoRun = mode === "demo" ? `demo:${planId}` : null;
-  let log: any;
-  await db.transaction(async (tx) => {
-    const latest = await one<any>(
-      "SELECT * FROM groups WHERE id=$1 FOR UPDATE",
-      [groupId],
-      tx,
-    );
-    assert(
-      latest.current_plan_id === group.current_plan_id,
-      409,
-      "Lịch đã thay đổi trong khi tạo phương án. Hãy thử lại.",
-      "STALE_BASE",
-    );
-    assert(
-      sameConstraints(planConstraints(latest), constraints),
-      409,
-      "Ràng buộc chuyến đi đã thay đổi trong khi tạo phương án. Hãy thử lại.",
-      "CONSTRAINTS_CHANGED",
-    );
-    const ver = await one<any>(
-      "SELECT COALESCE(MAX(version_no),0)+1 AS next FROM plans WHERE group_id=$1",
-      [groupId],
-      tx,
-    );
-    await tx.query(
-      `INSERT INTO plans(id,group_id,version_no,base_plan_id,kind,status,engine,demo,summary,created_by,llm_run_id,weather_check_id,vote_deadline,demo_run_id,constraints_json)
-   VALUES($1,$2,$3,$4,$5,'VOTING',$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)`,
-      [
-        planId,
-        groupId,
-        ver.next,
-        group.current_plan_id,
-        task,
-        draft.engine,
-        mode === "demo",
-        draft.output.summary,
-        userId,
-        draft.llmRunId,
-        options?.checkId || null,
-        new Date(Date.now() + 30 * 60000).toISOString(),
-        demoRun,
-        json(constraints),
-      ],
-    );
-    const items = [...draft.fixedItems, ...draft.items];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      await tx.query(
-        `INSERT INTO plan_items(id,plan_id,place_id,position,starts_at,ends_at,travel_from_prev_min,estimated_cost_vnd,reason,fact_refs)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
-        [
-          id(),
-          planId,
-          item.placeId,
-          i,
-          atHour(dateOnly(group.trip_date), item.startMinute / 60),
-          atHour(dateOnly(group.trip_date), item.endMinute / 60),
-          item.travelMin,
-          item.costVnd,
-          item.reason,
-          json(item.factIds),
-        ],
-      );
-    }
-    await tx.query(
-      `INSERT INTO plan_ballots(plan_id,user_id) SELECT $1,user_id FROM group_members WHERE group_id=$2 AND status='ACTIVE'`,
-      [planId, groupId],
-    );
-    log = await recordActivity(
-      groupId,
-      userId,
-      "PLAN_PROPOSED",
-      `${mode === "demo" ? "DEMO — " : ""}Đã mở biểu quyết phương án ${ver.next}, tạo bằng ${draft.engine}.`,
-      null,
-      { planId },
-      tx,
-    );
+  const planId = id();
+  const { activity: log } = await plans().commitProposal({
+    id: planId,
+    groupId,
+    createdBy: userId,
+    basePlanId: group.current_plan_id ?? null,
+    constraints,
+    kind: task,
+    engine: draft.engine,
+    demo: mode === "demo",
+    summary: draft.output.summary,
+    llmRunId: draft.llmRunId,
+    weatherCheckId: options?.checkId || null,
+    demoRunId: mode === "demo" ? `demo:${planId}` : null,
+    deadline: new Date(Date.now() + 30 * 60000).toISOString(),
+    items: [...draft.fixedItems, ...draft.items].map((item) => ({
+      placeId: item.placeId,
+      startsAt: atHour(dateOnly(group.trip_date), item.startMinute / 60),
+      endsAt: atHour(dateOnly(group.trip_date), item.endMinute / 60),
+      travelMin: item.travelMin,
+      costVnd: item.costVnd,
+      reason: item.reason,
+      factIds: item.factIds,
+    })),
+    activityMessage: (version) => `${mode === "demo" ? "DEMO — " : ""}Đã mở biểu quyết phương án ${version}, tạo bằng ${draft.engine}.`,
   });
-  emitGroup(groupId, "plan:created", { planId });
-  emitGroup(groupId, "activity:created", log);
+  if (plans().kind === "sql") {
+    emitGroup(groupId, "plan:created", { planId });
+    emitGroup(groupId, "activity:created", log);
+  }
   if (!options?.skipNotify)
     await notifyGroup(
       groupId,
@@ -236,7 +160,7 @@ export async function generatePlan(
       "PLAN_VOTE",
       planId,
     );
-  return (await planView(planId, userId))!;
+  return (await plans().get(planId, userId))!;
 }
 export async function vote(
   planId: string,
@@ -353,7 +277,7 @@ export async function vote(
       planId,
     );
   }
-  return (await planView(planId, userId))!;
+  return (await plans().get(planId, userId))!;
 }
 function slotAt(bundle: WeatherBundle, time: Date): WeatherSlot | undefined {
   return bundle.summary.slots.find(
@@ -376,7 +300,7 @@ export async function checkWeather(
     "Giả lập phải chạy trong chế độ DEMO.",
   );
   const items = group.current_plan_id
-    ? await planItemsRows(group.current_plan_id)
+    ? await plans().items(group.current_plan_id)
     : [];
   let now = new Date(),
     target = items.find((i) => new Date(i.starts_at) > now);
@@ -488,7 +412,7 @@ export async function checkWeather(
       return {
         weather: bundle.summary,
         alert: once.alert,
-        proposal: once.alert.planId ? await planView(once.alert.planId, userId) : null,
+        proposal: once.alert.planId ? await plans().get(once.alert.planId, userId) : null,
       };
     const row = once.alert;
     // A member may request a check; proposal generation is performed on behalf of the actual leader.
@@ -554,7 +478,7 @@ export async function rainReport(
     400,
     "Báo cáo phải được quan sát trong vòng năm phút gần nhất.",
   );
-  const places = await wishlistRows(group.id);
+  const places = await collaboration().wishlistPlaceRows(group.id);
   const nearby = places.some((p) => distanceKm(input, p) * 1000 <= REPORT.nearM);
   const reportId = id();
   const { verified } = await weatherStore().submitRainReport({

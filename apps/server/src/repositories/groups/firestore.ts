@@ -255,6 +255,13 @@ export const firestoreGroups: GroupsRepository = {
     return prefsView((await prefsRef(gid, uid).get()).data());
   },
 
+  async activePreferences(gid) {
+    const members = await col(`groups/${gid}/members`).where("status", "==", "ACTIVE").get();
+    const uids = members.docs.map((m) => m.id).sort();
+    const prefs = uids.length ? await firestore().getAll(...uids.map((uid) => prefsRef(gid, uid))) : [];
+    return prefs.map((p) => prefsView(p.data()));
+  },
+
   async setPreferences(gid, uid, patch) {
     const group = await this.getForMember(gid, uid);
     // Allowed values = real category names of the group's city (all records, as in SQL).

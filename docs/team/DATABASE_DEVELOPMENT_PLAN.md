@@ -911,7 +911,7 @@ Query/index: I14; exempt facts/output/errors.
 | `task` | string | R | INITIAL/RAIN_CHANGE/DISCOVERY hoặc preserve legacy task. |
 | `model` | string or null | R | Model được dùng, null cho purely rule result nếu không có. |
 | `promptVersion` | string | R | Version validator/prompt. |
-| `inputFacts` | map | R | Sanitized facts/constraints; có archiveRef nếu lớn. |
+| `inputFacts` | map | R | Sanitized facts/constraints; có archiveRef nếu lớn. Chưa có Storage (03/12/2026): payload > 400 KB lưu `{omitted:true, bytes, sha256}` thay cho nội dung, không cắt dở. |
 | `output` | map or null | R | Output validated hoặc raw archive có ACL, không overwrite evidence. |
 | `validationErrors` | array | R | Redacted reason codes. |
 | `attemptNo` | integer | R | >=1; retry bounded. |

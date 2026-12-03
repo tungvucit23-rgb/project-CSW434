@@ -65,5 +65,7 @@ export interface GroupsRepository {
   /** Leader only. Last write wins; an outdated expectedRevision is logged as an overwrite (C17). */
   update(groupId: string, uid: string, patch: GroupPatch): Promise<{ group: GroupDto; activity: ActivityItem }>;
   getPreferences(groupId: string, uid: string): Promise<PreferencesDto>;
+  /** Preferences of all ACTIVE members ordered by user ID (planning and discovery input; no membership check). */
+  activePreferences(groupId: string): Promise<PreferencesDto[]>;
   setPreferences(groupId: string, uid: string, patch: PreferencesPatch): Promise<{ preferences: PreferencesDto; activity: ActivityItem }>;
 }
