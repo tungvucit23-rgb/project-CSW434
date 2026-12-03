@@ -3,11 +3,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Notice } from '../ui';
 import { mappable, TravelMapProps, validRadar } from './model';
+import { basemapLayerJs } from './basemap';
 
 // The sandbox has no same-origin privileges. Messages are accepted only from this iframe.
 const documentHtml = `<!doctype html><html lang="vi"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${leafletCss}</style><style>${clusterCss}</style><style>html,body,#map{height:100%;margin:0;background:#e8efe6;font:13px system-ui}.pin{display:flex;align-items:center;justify-content:center;background:#18735c;border:2px solid white;border-radius:50%;color:white;width:30px;height:30px;box-shadow:0 2px 7px #173d3540;font-size:16px}.ranked{background:#3E7D9D}.selected{background:#173d35;border:3px solid #e9b86c;transform:scale(1.2)}.cluster{background:#fff;border:3px solid #18735c;color:#173d35;border-radius:50%;display:flex;align-items:center;justify-content:center;width:36px;height:36px;font-weight:700;box-shadow:0 2px 8px #173d3530}.leaflet-control-zoom{margin-top:280px!important}.leaflet-control-attribution{font-size:10px}</style></head><body><div id="map" role="application" aria-label="Bản đồ điểm du lịch"></div><script>${leafletJs}</script><script>${clusterJs}</script><script>
 const map=L.map('map',{zoomControl:true}).setView([11.9404,108.4583],12);
-map.zoomControl.setPosition('topright');const base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',maxZoom:19}).addTo(map);
+map.zoomControl.setPosition('topright');const base=${basemapLayerJs(19)}.addTo(map);
 const send=(type,extra={})=>parent.postMessage({channel:'di-chung-map',type,...extra},'*');
 base.on('tileload',()=>send('tileloaded'));base.on('tileerror',()=>send('tileerror'));base.on('load',()=>send('tilesloaded'));
 const clusters=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:48,disableClusteringAtZoom:17,iconCreateFunction:c=>L.divIcon({html:'<span class="cluster">'+c.getChildCount()+'</span>',className:'',iconSize:[42,42]})}).addTo(map);

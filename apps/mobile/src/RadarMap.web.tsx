@@ -3,6 +3,7 @@ import { leafletJs, leafletCss } from "./map/vendor/bundled";
 import { View } from "react-native";
 import { RadarData } from "./types";
 import { Notice } from "./ui";
+import { basemapLayerJs } from "./map/basemap";
 
 export default function RadarMap({
   radar,
@@ -34,7 +35,7 @@ export default function RadarMap({
       : "null";
     return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${leafletCss}</style><style>html,body,#map{height:100%;margin:0;font-family:system-ui}#state{position:absolute;z-index:1000;right:10px;top:10px;background:white;padding:9px 12px;border-radius:8px;font-size:11px;max-width:220px;color:#173D35;box-shadow:0 2px 8px #0002}</style></head><body><div id="map"></div><div id="state">Đang kiểm tra độ phủ tại tâm bản đồ…</div><script>${leafletJs}</script><script>
       const map=L.map('map',{zoomControl:true}).setView([${lat},${lon}],7);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
+      ${basemapLayerJs(18)}.addTo(map);
       const radar=L.tileLayer(${tile},{attribution:'RainViewer · radar quá khứ',maxNativeZoom:7,maxZoom:18,opacity:.65}).addTo(map);
       radar.on('tileerror',()=>{document.getElementById('state').textContent='Không tải được tile radar. Chưa thể đánh giá vùng mưa.'});
       L.circleMarker([${lat},${lon}],{radius:7,color:'#18735C',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(map).bindPopup('Thành phố của chuyến đi');

@@ -48,7 +48,7 @@ Seed cập nhật có điều kiện và chạy lại an toàn: chỉ sửa bả
 
 Iframe chỉ nhận tin nhắn từ parent; parent kiểm tra source iframe và ID có trong dữ liệu. Tên điểm đưa vào tooltip bằng textContent. Chọn một marker không dựng lại iframe/bản đồ hoặc các marker khác. Tile và thư viện lỗi có thông báo/thử lại, danh sách và wishlist vẫn hoạt động.
 
-Web dùng URL chuẩn `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, attribution hiển thị, cache trình duyệt mặc định, không prefetch/offline. Thư viện cần truy cập `unpkg.com`. Xem [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/); khi triển khai lớn cần nhà cung cấp tile phù hợp tải sử dụng. Native dùng bản đồ nền của SDK theo nền tảng.
+Web mặc định dùng URL chuẩn `https://tile.openstreetmap.org/{z}/{x}/{y}.png` (đổi nhà cung cấp bằng `EXPO_PUBLIC_MAP_TILE_URL`, xem `apps/mobile/src/map/basemap.ts`, khi máy chủ OSM chặn ứng dụng), attribution hiển thị, cache trình duyệt mặc định, không prefetch/offline. Thư viện cần truy cập `unpkg.com`. Xem [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/); khi triển khai lớn cần nhà cung cấp tile phù hợp tải sử dụng. Native dùng bản đồ nền của SDK theo nền tảng.
 
 ## Thời tiết và radar
 
