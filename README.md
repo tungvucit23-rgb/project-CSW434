@@ -12,6 +12,10 @@ npm.cmd run web -w @di-chung/mobile
 
 macOS/Linux dùng `npm` thay `npm.cmd`. Đọc [trạng thái xuất bản và kiểm chứng clone](docs/team/GITHUB_HANDOFF.md) trước khi tích hợp. Backend hiện tại dùng SQL/PGlite; Firebase mới có thiết kế, chưa triển khai.
 
+## Demo trên Android Studio (backend Firestore, 04/12/2026)
+
+Chạy toàn bộ hệ thống trên emulator Android: Firebase Emulator, backend `FIRESTORE_DOMAINS=catalogue,core`, emulator API 36 và Expo Go SDK 55. Làm theo [docs/team/ANDROID_DEMO.md](docs/team/ANDROID_DEMO.md): bốn cửa sổ PowerShell theo thứ tự, bảng sự cố đã gặp và quy tắc cho trợ lý AI. Điểm quan trọng nhất: chạy Expo với `REACT_NATIVE_PACKAGER_HOSTNAME=10.0.2.2`, không dùng `--localhost`.
+
 ## Bàn giao nhóm — Phase 4 (17/11/2026)
 
 Backend và Database developers bắt đầu từ [docs/team/README.md](docs/team/README.md): kiến trúc, API contract, kế hoạch Backend/Firebase, cài máy theo vai trò và workflow Git. Hiện backend vẫn dùng PostgreSQL/PGlite; Firebase trong Phase 4 là thiết kế và kế hoạch, chưa triển khai. Frontend chạy độc lập bằng Mock Mode theo [hướng dẫn frontend](apps/mobile/FRONTEND_HANDOFF.md).

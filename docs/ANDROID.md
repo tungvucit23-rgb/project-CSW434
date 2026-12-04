@@ -61,3 +61,5 @@ npm.cmd run start -w @di-chung/mobile
 ```
 
 Dự án dùng Expo SDK 55. Expo Go trên thiết bị phải tương thích SDK này; bản Expo Go mới trên cửa hàng không nhất thiết hỗ trợ mọi SDK cũ. Có thể dùng APK đã build thay thế. iOS cần máy/macOS và quy trình ký riêng; chưa tạo IPA trong đồ án này.
+
+Demo Expo Go trên emulator với backend Firestore (emulator API 36, Expo Go 55, `REACT_NATIVE_PACKAGER_HOSTNAME=10.0.2.2`): xem [team/ANDROID_DEMO.md](team/ANDROID_DEMO.md).

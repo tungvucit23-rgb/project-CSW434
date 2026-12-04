@@ -35,6 +35,7 @@ Kết quả chạy lại và giới hạn bằng chứng nằm trong [VERIFICATI
 9. [GIT_WORKFLOW.md](GIT_WORKFLOW.md)
 10. [INTEGRATION_CHECKLIST.md](INTEGRATION_CHECKLIST.md)
 11. [CUTOVER_RUNBOOK.md](CUTOVER_RUNBOOK.md) — chuyển backend sang Firestore (03/12/2026): điều kiện, migration, bật `core`, kiểm tra, rollback
+12. [ANDROID_DEMO.md](ANDROID_DEMO.md) — chạy demo trên Android Studio với backend Firestore (04/12/2026): các bước, sự cố đã gặp, quy tắc cho trợ lý AI
 
 Tham chiếu giữ nguyên: [handoff frontend Phase 3](../../apps/mobile/FRONTEND_HANDOFF.md), [inventory 40 route](../../apps/mobile/SCREEN_INVENTORY.md), [mock scenarios](../../apps/mobile/MOCK_SCENARIOS.md), [API cũ](../API-CONTRACT.md), [AI Phase 2](../PHASE-2-AI.md), [bản đồ](../TRAVEL-MAP.md). Nếu khác nhau: handler/Zod và DTO đang chạy quyết định hiện trạng; tài liệu Phase 4 xác định đích migration và nêu rõ chỗ cần thay đổi. Không sửa lịch sử Phase 3 để làm như Firebase đã tồn tại.
 
