@@ -87,12 +87,8 @@ export const sqlCollaboration: CollaborationRepository = {
     const g = await membership(groupId, userId);
     assert(Number(!!target.placeId) + Number(!!target.planId) === 1, 400, "Bình luận phải gắn với đúng một địa điểm hoặc phương án.");
     if (target.placeId) {
-      const p = await one<any>(
-        `SELECT p.id FROM places p WHERE p.id=$1 AND p.city_id=$2 AND
-  (EXISTS(SELECT 1 FROM wishlist_items w WHERE w.group_id=$3 AND w.place_id=p.id) OR EXISTS(SELECT 1 FROM plan_items i JOIN plans l ON l.id=i.plan_id WHERE l.group_id=$3 AND i.place_id=p.id))`,
-        [target.placeId, g.city_id, groupId],
-      );
-      assert(p, 404, "Địa điểm chưa thuộc danh sách hoặc lịch của nhóm.");
+      const place = await one("SELECT id FROM places WHERE id=$1 AND city_id=$2", [target.placeId, g.city_id]);
+      assert(place, 404, "Địa điểm không thuộc thành phố của nhóm.");
     }
     if (target.planId)
       assert(await one("SELECT id FROM plans WHERE id=$1 AND group_id=$2", [target.planId, groupId]), 404, "Phương án không thuộc nhóm.");

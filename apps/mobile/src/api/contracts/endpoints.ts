@@ -2,7 +2,7 @@ import { createFixtures, demoUsers, places, cities, weatherFixture } from '../mo
 import type { DiscoveryInput } from '../../types';
 /** Executable handoff manifest, also used by the frontend contract tests. URLs are relative to /api. */
 export type EndpointContract = {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string; auth: 'public' | 'user' | 'member' | 'leader' | 'author';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; auth: 'public' | 'user' | 'member' | 'leader' | 'author';
   requestType: string; requestExample: unknown; responseType: string; responseExample: unknown;
   screens: string[]; fixture: string; events: string[]; errors: number[]; status: 'existing' | 'proposed';
 };
@@ -15,7 +15,11 @@ const comment = state.comments[0];
 const { userId: notificationUser, ...notification } = state.notifications[0];
 const discoveryInput: DiscoveryInput = { cityId: 'dalat', tripDate: '2026-11-11', budgetPerPersonVnd: 500000, categories: ['CULTURE'], environmentPreference: 'ANY', travelStyles: ['RELAXATION'], durationHours: 8, startHour: 8, preferredPlaceIds: [place.id], groupId: group.id, mode: 'demo', limit: 6 };
 const contract = (method: EndpointContract['method'], path: string, auth: EndpointContract['auth'], requestType: string, requestExample: unknown, responseType: string, responseExample: unknown, screens: string[], fixture: string, events: string[] = [], errors = [400, 401, 403, 404, 429, 500], status: EndpointContract['status'] = 'existing'): EndpointContract => ({ method, path, auth, requestType, requestExample, responseType, responseExample, screens, fixture, events, errors, status });
+const feedbackErrors = [400, 401, 403, 404, 429, 500, 501];
 export const endpointContracts: EndpointContract[] = [
+  contract('GET', '/groups/:id/place-activity', 'member', 'path group id', null, 'GroupPlaceActivity', { groupId: group.id, places: [] }, ['map'], 'group-scoped rating and place comment aggregates', ['place:feedback', 'comment:created', 'comment:updated', 'comment:deleted'], feedbackErrors),
+  contract('GET', '/groups/:id/places/:placeId/feedback', 'member', 'path group id and placeId; optional cursor', null, 'PlaceFeedback', { groupId: group.id, placeId: place.id, rating: { average: null, count: 0, mine: null }, comments: [], nextCursor: null }, ['map', 'placeDetail'], 'state.comments / state.placeRatings scoped by group/place', ['place:feedback', 'comment:created', 'comment:updated', 'comment:deleted'], feedbackErrors),
+  contract('PUT', '/groups/:id/places/:placeId/rating', 'member', '{rating:integer 1..5}', { rating: 5 }, '{ok:true;rating:number}', { ok: true, rating: 5 }, ['map', 'placeDetail'], 'one rating per group/place/user', ['place:feedback'], feedbackErrors),
   contract('GET', '/health', 'public', 'none', null, '{status:string;database:string;llmConfigured:boolean;demoEnabled:boolean}', { status: 'LOCAL_MOCK', database: 'in-memory', llmConfigured: false, demoEnabled: true }, ['settings'], 'MockDataAdapter /health', [], [500, 503]),
   contract('POST', '/auth/register', 'public', 'AuthInput & {name:string}', { name: 'Traveler', email: 'traveler@example.test', password: 'ExampleOnly123!' }, 'AuthResult', { token: '<session-token>', user: demoUsers[0] }, ['register'], 'state.users', [], [400, 409, 429, 500]),
   contract('POST', '/auth/login', 'public', 'AuthInput', { email: 'leader@dichung.demo', password: 'Demo1234!' }, 'AuthResult', { token: '<session-token>', user: demoUsers[0] }, ['login'], 'demoUsers / state.passwords', [], [400, 401, 429, 500]),

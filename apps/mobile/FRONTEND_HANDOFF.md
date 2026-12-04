@@ -1,5 +1,9 @@
 # Đi Chung — frontend handoff
 
+Group place feedback update (17 November 2026): the map preview now offers 1–5 star ratings and comments visible only to the selected trip group. The current SQL API includes three new endpoints; Firebase integration must preserve group isolation. See [the current contract and backend changes](../../docs/PLACE-FEEDBACK.md). The executable endpoint inventory now contains 43 operations; older Phase 3/4 counts below are historical.
+
+Android map update (17 November 2026): Android now uses the bundled Leaflet/OpenStreetMap renderer through `react-native-webview`, without a Google Maps key. Rebuild the APK to include the native WebView dependency. Web shares the same map HTML; iOS retains react-native-maps. The historical Google Maps setup notes below apply only if switching the Android implementation back to that provider. Mock radar still has no observation frames.
+
 Phase 3 delivery: 11 November 2026, Asia/Ho_Chi_Minh. Work is confined to this mobile workspace and its documentation. The existing backend, PostgreSQL schema and database deployment are unchanged. Firebase implementation belongs to the backend/database teammates.
 
 ## Run the frontend independently
@@ -26,7 +30,7 @@ EXPO_PUBLIC_API_URL=http://localhost:4000
 
 For real integration set `EXPO_PUBLIC_DATA_SOURCE=api`, set the backend base URL **without** `/api`, then restart Expo/export again. Do not mix the two modes in one session. Development-only controls in Login and Settings can switch the adapter, sign out, and choose failure scenarios. Production exports hide those controls and use the environment source. API errors remain errors; the app never falls back to successful mock responses.
 
-Android emulator reaches the host through `http://10.0.2.2:4000`; physical devices use a reachable LAN IP or HTTPS hostname. Browser CORS and native transport permissions are owned by the backend/deployment configuration. Public Expo variables are embedded in the bundle and must contain no secrets. `GOOGLE_MAPS_API_KEY` is an optional restricted **client** Maps credential supplied during prebuild. It is not a secret LLM key. `ALLOW_HTTP_DEMO=true` is only for rebuilding a local HTTP demo APK; use HTTPS and false for deployment.
+Android emulator reaches the host through `http://10.0.2.2:4000`; physical devices use a reachable LAN IP or HTTPS hostname. Browser CORS and native transport permissions are owned by the backend/deployment configuration. Public Expo variables are embedded in the bundle and must contain no secrets. Android uses OpenStreetMap and does not require `GOOGLE_MAPS_API_KEY`. That optional client credential applies only if switching back to Google Maps; it is not a secret LLM key. `ALLOW_HTTP_DEMO=true` is only for rebuilding a local HTTP demo APK; use HTTPS and false for deployment.
 
 ## Architecture and reuse
 
@@ -38,7 +42,7 @@ Android emulator reaches the host through `http://10.0.2.2:4000`; physical devic
 - `src/api/adapters/MockDataAdapter.ts`: deterministic UI simulator, local mutation consistency, scoped event subscriptions, explicit failure states. It is not a backend or production authorization service.
 - `src/api/adapters/ApiDataAdapter.ts`, `client/http.ts`: REST client and Socket.io subscription lifecycle. HTTP cancellation, deadlines, JSON/error handling and protected-session expiry are shared. No direct database reads or privileged business decisions occur in screens.
 - `src/api/mocks`: users, cities, plans, comments, alerts, notification and activity fixtures. The supplied 80-point OSM Da Lat catalogue is copied with unchanged coordinates/provenance. Prices/opening hours remain unknown; planning time and zero costs are marked as assumptions.
-- `src/map`: existing native and sandboxed Leaflet maps, clustering, debounced search, category filtering, previews, selected-marker camera focus and itinerary geometry. Web Leaflet/markercluster libraries are now bundled locally with their licenses; OSM tiles still need network access. Native maps show a helpful setup state if the Maps key is missing.
+- `src/map`: Android WebView and web iframe share bundled Leaflet/markercluster HTML, clustering, search, selection and itinerary geometry. OSM tiles require network access; Android identifies the app in its User-Agent and uses the HTTP cache. iOS retains react-native-maps. Failed loads show retry and leave the destination list usable.
 - `src/ai`: existing recommendation setup/results studio, explanations and itinerary explorer. Results retain backend engine/demo distinctions. Timeline/marker selection works both ways. History provides an explicit two-version comparison. Dashed straight-line routes are clearly distinguished from road navigation.
 - `src/components/common`: error boundary and lightweight loading skeleton. `src/components/weather`: accessible rainfall bars with missing-value handling.
 

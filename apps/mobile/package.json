@@ -14,18 +14,19 @@
     "build:android:bundle": "expo export --platform android --output-dir dist-android-phase3"
   },
   "dependencies": {
+    "@expo/vector-icons": "15.0.2",
     "expo": "55.0.31",
-    "expo-status-bar": "~55.0.6",
-    "expo-secure-store": "~55.0.18",
-    "expo-location": "~55.1.14",
     "expo-constants": "~55.0.17",
     "expo-font": "~55.0.8",
-    "@expo/vector-icons": "15.0.2",
+    "expo-location": "~55.1.14",
+    "expo-secure-store": "~55.0.18",
+    "expo-status-bar": "~55.0.6",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-native": "0.83.10",
-    "react-native-web": "~0.21.0",
     "react-native-maps": "1.27.2",
+    "react-native-web": "~0.21.0",
+    "react-native-webview": "13.16.0",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {

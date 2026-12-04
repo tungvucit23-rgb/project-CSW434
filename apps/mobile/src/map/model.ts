@@ -69,7 +69,9 @@ export function validRadar(radar?: import('../types').RadarData | null, index = 
 }
 export type TravelMapProps = {
   city: City; places: Place[]; selectedId?: string; onSelect: (id: string) => void;
+  initialZoom?: number;
   fitKey?: number; focusKey?: number; radar?: import('../types').RadarData | null; frameIndex?: number;
   markerLabels?: Record<string, number>;
+  placeActivity?: Record<string, import('../types').PlaceActivity>;
   routeSegments?: { latitude: number; longitude: number }[][];
 };

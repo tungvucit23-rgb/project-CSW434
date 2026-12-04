@@ -12,8 +12,20 @@ const OSM_CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target=
 const CARTO_CREDIT = `${OSM_CREDIT}, © <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>`;
 
 const configured = (process.env.EXPO_PUBLIC_MAP_TILE_URL || "").trim();
-const valid = /^https:\/\/[^\s"'<>]+$/.test(configured) && ["{z}", "{x}", "{y}"].every((p) => configured.includes(p));
-export const basemapUrl = valid ? configured : OSM;
+// The shared map document permits images from the selected tile origin.
+function tileOrigin(template: string) {
+  if (!/^https:\/\/[^\s"'<>]+$/.test(template) || !["{z}", "{x}", "{y}"].every(p => template.includes(p))) return null;
+  try {
+    const url = new URL(template.replace('://{s}.', '://tiles.'));
+    if (url.username || url.password || !/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])$/i.test(url.hostname)) return null;
+    return template.startsWith('https://{s}.') ? url.origin.replace('://tiles.', '://*.') : url.origin;
+  } catch {
+    return null;
+  }
+}
+const configuredOrigin = tileOrigin(configured);
+export const basemapUrl = configuredOrigin ? configured : OSM;
+export const basemapImageOrigin = configuredOrigin ?? 'https://tile.openstreetmap.org';
 export const basemapAttribution =
   (process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || "").trim() || (basemapUrl.includes("cartocdn.com") ? CARTO_CREDIT : OSM_CREDIT);
 

@@ -14,7 +14,7 @@ const artifactDir = path.join(root, "artifacts");
 await mkdir(artifactDir, { recursive: true });
 const child = spawn(
   process.execPath,
-  [path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "src/index.ts"],
+  ["--import", "tsx", "src/index.ts"],
   {
     cwd: path.join(root, "apps", "server"),
     windowsHide: true,
@@ -204,6 +204,63 @@ try {
       .timeout(5000)
       .emitWithAck("group:join", { groupId });
     assert.equal(ack.ok, false);
+  });
+  const feedbackOnFirestore = (process.env.FIRESTORE_DOMAINS || "").split(",").some(domain => domain.trim() === "core");
+  await check(feedbackOnFirestore ? "Place feedback reports its storage capability on Firestore" : "Group-only place ratings and comments enforce privacy and authorship", async () => {
+    const placeId = 'dalat-osm-way-1308586853', target = `/groups/${groupId}/places/${placeId}`;
+    if (feedbackOnFirestore) {
+      await api(`${target}/feedback`, outsider.token, 'GET', undefined, [403, 404]);
+      const response = await api(`${target}/rating`, leader.token, 'PUT', { rating: 5 }, [501]);
+      assert.equal(response.code, 'PLACE_FEEDBACK_UNAVAILABLE');
+      return;
+    }
+    const initial = await api(`${target}/feedback`, leader.token);
+    assert.equal(initial.rating.count, 0);
+    await api(`${target}/feedback`, outsider.token, 'GET', undefined, [403, 404]);
+    await api(`${target}/rating`, outsider.token, 'PUT', { rating: 5 }, [403, 404]);
+    await api(`${target}/rating`, null, 'PUT', { rating: 5 }, [401]);
+    for (const rating of [0, 6, 1.5, '5']) await api(`${target}/rating`, leader.token, 'PUT', { rating }, [400]);
+    await api(`${target}/rating`, leader.token, 'PUT', { rating: 5, userId: outsider.user.id }, [400]);
+    const groupSocket = io(`http://127.0.0.1:${port}`, { auth: { token: member.token }, transports: ['websocket'] });
+    sockets.push(groupSocket);
+    await new Promise((resolve, reject) => { groupSocket.once('connect', resolve); groupSocket.once('connect_error', reject); setTimeout(() => reject(new Error('Feedback socket timeout')), 8000).unref(); });
+    assert.equal((await groupSocket.timeout(5000).emitWithAck('group:join', { groupId })).ok, true);
+    let outsiderEvents = 0;
+    const publicReader = sockets[0];
+    const outsiderListener = () => { outsiderEvents++; };
+    publicReader.on('place:feedback', outsiderListener);
+    const received = new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('Missing group rating event')), 8000); groupSocket.once('place:feedback', event => { clearTimeout(timer); resolve(event); }); });
+    await api(`${target}/rating`, leader.token, 'PUT', { rating: 2 });
+    assert.equal((await received).groupId, groupId);
+    await api(`${target}/rating`, leader.token, 'PUT', { rating: 5 });
+    await api(`${target}/rating`, member.token, 'PUT', { rating: 3 });
+    assert.deepEqual((await api(`${target}/feedback`, member.token)).rating, { average: 4, count: 2, mine: 3 });
+    const comment = await api(`/groups/${groupId}/comments`, leader.token, 'POST', { placeId, content: 'Shared with my group only' });
+    assert.ok((await api(`${target}/feedback`, member.token)).comments.some(c => c.id === comment.id));
+    await api(`/groups/${groupId}/comments?placeId=${placeId}`, outsider.token, 'GET', undefined, [403, 404]);
+    await api(`/comments/${comment.id}`, member.token, 'PATCH', { content: 'Forged' }, [403]);
+    await api(`/comments/${comment.id}`, member.token, 'DELETE', undefined, [403]);
+    await api(`/comments/${comment.id}`, leader.token, 'PATCH', { content: 'Updated group comment' });
+    assert.equal((await api(`${target}/feedback`, member.token)).comments.find(c => c.id === comment.id).content, 'Updated group comment');
+    for (const content of ['', ' ', 'x'.repeat(2001)]) await api(`/groups/${groupId}/comments`, leader.token, 'POST', { placeId, content }, [400]);
+    for (let i = 0; i < 22; i++) await api(`/groups/${groupId}/comments`, leader.token, 'POST', { placeId, content: `Page comment ${i}` });
+    const first = await api(`${target}/feedback`, member.token);
+    const next = await api(`${target}/feedback?cursor=${encodeURIComponent(first.nextCursor)}`, member.token);
+    assert.equal(first.comments.length, 20); assert.equal(next.comments.length, 3);
+    assert.equal(new Set([...first.comments, ...next.comments].map(c => c.id)).size, 23);
+    await api(`/comments/${comment.id}`, leader.token, 'DELETE');
+    assert.equal((await api(`${target}/feedback`, member.token)).comments.some(c => c.id === comment.id), false);
+    const other = await api('/groups', leader.token, 'POST', { name: 'Private feedback isolation', cityId: 'dalat', tripDate: details.group.tripDate, startHour: 8, endHour: 18, budgetPerPersonVnd: 500000, mode: 'DEMO' });
+    const isolated = await api(`/groups/${other.id}/places/${placeId}/feedback`, leader.token);
+    assert.equal(isolated.rating.count, 0); assert.equal(isolated.comments.length, 0);
+    const activity = await api(`/groups/${groupId}/place-activity`, member.token);
+    assert.deepEqual(activity.places.find(p => p.placeId === placeId), { placeId, ratingAverage: 4, ratingCount: 2, commentCount: 22 });
+    await api(`/groups/${groupId}/place-activity`, outsider.token, 'GET', undefined, [403, 404]);
+    assert.deepEqual((await api(`/groups/${other.id}/place-activity`, leader.token)).places, []);
+
+    await api(`/groups/${groupId}/places/vungtau-01/feedback`, leader.token, 'GET', undefined, [404]);
+    assert.equal(outsiderEvents, 0);
+    publicReader.off('place:feedback', outsiderListener);
   });
   await check(
     "Bình luận đích cụ thể đồng bộ realtime; không cho sửa bình luận người khác",

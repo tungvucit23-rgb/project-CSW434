@@ -2,7 +2,7 @@
  * npm run test:api-contract                 (SQL backend)
  * firebase emulators:exec --only firestore,auth --project demo-di-chung "npm run test:api-contract:firebase"
  *
- * Backend plan stage 9 step 2: every one of the 41 operations in the mobile manifest
+ * Backend plan stage 9 step 2: every operation in the mobile manifest
  * (apps/mobile/src/api/contracts/endpoints.ts) is called against a real server, and each
  * response must match the type the app compiles against (apps/mobile/src/types.ts):
  * enums, null vs missing, ISO date strings, YYYY-MM-DD trip dates and caller-specific fields.
@@ -97,6 +97,16 @@ const ActionResult = z.object({ ok: z.literal(true), message: z.string() });
 const Health = z.object({ status: z.string(), database: z.string(), llmConfigured: z.boolean(), demoEnabled: z.boolean() });
 const WeatherCheck = z.object({ weather: WeatherSummary, alert: nullable(Alert), proposal: nullable(Plan) });
 const SCHEMAS: Record<string, z.ZodType> = {
+  GroupPlaceActivity: z.object({
+    groupId: z.string(),
+    places: z.array(z.object({ placeId: z.string(), ratingAverage: z.number().min(1).max(5).nullable(), ratingCount: z.number().int().nonnegative(), commentCount: z.number().int().nonnegative() })),
+  }),
+  PlaceFeedback: z.object({
+    groupId: z.string(), placeId: z.string(), nextCursor: z.string().nullable(),
+    rating: z.object({ average: z.number().min(1).max(5).nullable(), count: z.number().int().nonnegative(), mine: z.number().int().min(1).max(5).nullable() }),
+    comments: z.array(Comment.extend({ placeId: z.string() })),
+  }),
+  "{ok:true;rating:number}": z.object({ ok: z.literal(true), rating: z.number().int().min(1).max(5) }),
   "{status:string;database:string;llmConfigured:boolean;demoEnabled:boolean}": Health,
   AuthResult, ActionResult, User, "City[]": z.array(City), "Place[]": z.array(Place), Place, "Group[]": z.array(Group), Group, GroupDetail,
   "Preferences (current user)": Preferences, Preferences, RecommendationResult, "Plan[]": z.array(Plan), Plan, WeatherSummary,
@@ -129,7 +139,7 @@ if (firestoreMode) {
   if (migrate.status !== 0) { console.error(migrate.stdout + migrate.stderr); process.exit(1); }
   Object.assign(process.env, { FIRESTORE_DOMAINS: "catalogue,core", AUTH_PROVIDER: "firebase", GOOGLE_CLOUD_PROJECT: project });
 }
-const child = spawn(process.execPath, [path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "src/index.ts"], {
+const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
   cwd: path.join(root, "apps", "server"), windowsHide: true,
   env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", PGLITE_DATA_DIR: path.join(artifactDir, `contract-db-${randomUUID()}`), DATABASE_URL: "", ALLOW_DEMO: "true", SEED_DEMO: "true", ENABLE_WORKER: "false", OPENAI_API_KEY: "", WEATHERAPI_KEY: "", TOMORROW_API_KEY: "", JWT_SECRET: "api-contract-secret-unique-for-local-verification-only" },
   stdio: ["ignore", "pipe", "pipe"],
@@ -162,8 +172,9 @@ async function call(method: string, template: string, token: string | null, body
 let failure: unknown = null;
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch(base + "/health")).status < 500) break; } catch { /* starting */ }
-    if (i > 240) throw new Error("server did not start");
+    try { if ((await fetch(base + "/health")).ok) break; } catch { /* starting */ }
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error("server exited before becoming ready");
+    if (i >= 480) throw new Error("server did not become healthy within 120 seconds");
     await new Promise((r) => setTimeout(r, 250));
   }
   await call("GET", "/health", null);
@@ -223,6 +234,17 @@ try {
   await call("GET", "/groups/:id/alerts", member.token, undefined, `/groups/${gid}/alerts`);
   await call("GET", "/radar", member.token); // offline: 502 is a listed, honest answer
   const at = wish[0];
+  const placePath = `/groups/${gid}/places/${at.id}`;
+  const rating = await call("PUT", "/groups/:id/places/:placeId/rating", member.token, { rating: 4 }, placePath + "/rating", firestoreMode ? 501 : undefined);
+  const feedback = await call("GET", "/groups/:id/places/:placeId/feedback", member.token, undefined, placePath + "/feedback", firestoreMode ? 501 : undefined);
+  const activity = await call("GET", "/groups/:id/place-activity", member.token, undefined, `/groups/${gid}/place-activity`, firestoreMode ? 501 : undefined);
+  if (firestoreMode) {
+    for (const result of [rating, feedback, activity]) assert.equal(result.code, "PLACE_FEEDBACK_UNAVAILABLE");
+  } else {
+    assert.equal(rating.rating, 4);
+    assert.equal(feedback.rating.mine, 4);
+    assert.ok(activity.places.some((p: {placeId: string}) => p.placeId === at.id));
+  }
   await call("POST", "/groups/:id/rain-reports", member.token, { latitude: at.latitude, longitude: at.longitude, accuracyM: 30, condition: "RAIN" }, `/groups/${gid}/rain-reports`);
   await call("GET", "/groups/:id/verification", member.token, undefined, `/groups/${gid}/verification`);
 

@@ -86,15 +86,11 @@ export class Database implements Queryable {
     });
   }
   async migrate() {
-    const sql = await readFile(
-      new URL("../migrations/001_initial.sql", import.meta.url),
-      "utf8",
-    );
-    if (this.pool) await this.pool.query(sql);
-    else
-      await this.mutex.run(async () => {
-        await this.lite!.exec(sql);
-      });
+    for (const file of ['001_initial.sql', '002_place_feedback.sql']) {
+      const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
+      if (this.pool) await this.pool.query(sql);
+      else await this.mutex.run(async () => { await this.lite!.exec(sql); });
+    }
   }
   async close() {
     if (this.pool) await this.pool.end();

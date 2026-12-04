@@ -17,7 +17,7 @@ try {
   const login = await request('/auth/demo', null, 'POST', { persona: 'leader' });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await context.addInitScript(token => { if (window === window.top) localStorage.setItem('di-chung-token', token); }, login.token);
-  const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  const page = await context.newPage(); page.on('pageerror', e => errors.push(e.stack || e.message));
   await page.goto(`${app}/#/discover`);
   await check('Discover selects Da Lat and renders 80 attributed markers with clusters', async () => {
     await page.getByRole('button', { name: 'Khám phá Đà Lạt trên bản đồ', exact: true }).click();
@@ -26,7 +26,7 @@ try {
     await iframe.locator('.leaflet-container').waitFor({ timeout: 30000 });
     await iframe.locator('.cluster').first().waitFor({ timeout: 30000 });
     const frame = page.frames().find(f => f.parentFrame());
-    await frame.waitForFunction(() => typeof clusters !== 'undefined' && clusters.getLayers().length === 80);
+    await frame.waitForFunction(() => typeof markers !== 'undefined' && markers.size === 80 && clusters.getLayers().length + selectedLayer.getLayers().length === 80);
     const center = await frame.evaluate(() => ({ lat: map.getCenter().lat, lng: map.getCenter().lng }));
     assert.ok(center.lat > 11.85 && center.lat < 12.1 && center.lng > 108.3 && center.lng < 108.6);
     await page.screenshot({ path: 'artifacts/map/desktop-overview.png' });
@@ -37,15 +37,18 @@ try {
     await page.getByText('Ga Đà Lạt', { exact: true }).click();
     await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).waitFor();
     const frame = page.frames().find(f => f.parentFrame());
-    await frame.waitForFunction(() => typeof selectedLayer !== 'undefined' && selectedLayer.getLayers().length === 1 && map.getZoom() === 16);
-    assert.equal(await frame.evaluate(() => typeof selectedLayer !== 'undefined' && selectedLayer.getLayers()[0].options.title), 'Ga Đà Lạt');
+    await frame.waitForFunction(() => {
+      const station = markers.get('dalat-08');
+      return station?.selected && selectedLayer.hasLayer(station.marker) && map.getZoom() === 16;
+    });
+    assert.equal(await frame.evaluate(() => markers.get('dalat-08').marker.options.title), 'Ga Đà Lạt');
     await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
     await page.getByText('Ga Đà Lạt', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Xem trên bản đồ', exact: true }).click();
     await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).waitFor();
     await page.getByText('80 / 80 điểm trên bản đồ', { exact: true }).waitFor();
     const focusFrame = page.frames().find(f => f.parentFrame());
-    await focusFrame.waitForFunction(() => typeof selectedLayer !== 'undefined' && selectedLayer.getLayers().length === 1 && clusters.getLayers().length === 79 && map.getZoom() === 16);
+    await focusFrame.waitForFunction(() => typeof selectedLayer !== 'undefined' && markers.get('dalat-08')?.selected && selectedLayer.hasLayer(markers.get('dalat-08').marker) && selectedLayer.getLayers().length + clusters.getLayers().length === 80 && map.getZoom() === 16);
     const center = await focusFrame.evaluate(() => ({ lat: map.getCenter().lat, lng: map.getCenter().lng }));
     assert.ok(Math.abs(center.lat - 11.9416078) < .002 && Math.abs(center.lng - 108.4544798) < .002);
     await page.screenshot({ path: 'artifacts/map/desktop-selected.png' });
@@ -55,7 +58,7 @@ try {
     const frame = page.frames().find(f => f.parentFrame());
     const before = await frame.evaluate(() => ({ lat: map.getCenter().lat, lng: map.getCenter().lng, z: map.getZoom() }));
     await page.getByRole('button', { name: 'Thiên nhiên', exact: true }).click();
-    await frame.waitForFunction(() => typeof clusters !== 'undefined' && clusters.getLayers().length < 80);
+    await frame.waitForFunction(() => typeof markers !== 'undefined' && markers.size < 80);
     const after = await frame.evaluate(() => ({ lat: map.getCenter().lat, lng: map.getCenter().lng, z: map.getZoom() }));
     assert.deepEqual(after, before);
     await page.getByLabel('Tìm trên bản đồ', { exact: true }).fill('no such place 437');
@@ -63,7 +66,7 @@ try {
     await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
     await page.getByText('80 / 80 điểm trên bản đồ', { exact: true }).waitFor();
   });
-  await check('Map marker click opens correct preview and wishlist persists through API', async () => {
+  await check('Map marker opens the selected place and its group rating persists through the API', async () => {
     const groups = await request('/groups', login.token);
     const detail = await request(`/groups/${groups[0].id}`, login.token);
     const places = await request('/places?cityId=dalat', login.token);
@@ -76,10 +79,14 @@ try {
     await frame.locator('.leaflet-marker-icon').first().click();
     await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).waitFor();
     await page.getByText(target.name, { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Muốn đi', exact: true }).last().click();
-    await page.getByRole('button', { name: 'Đã muốn đi', exact: true }).waitFor();
-    const updated = await request(`/groups/${groups[0].id}`, login.token);
-    assert.ok(updated.wishlist.some(p => p.id === target.id));
+    await page.getByRole('button', { name: 'Đánh giá', exact: true }).click();
+    const feedbackPath = `/groups/${groups[0].id}/places/${target.id}/feedback`;
+    const previous = await request(feedbackPath, login.token);
+    const stars = previous.rating.mine === 5 ? 4 : 5;
+    await page.getByRole('radio', { name: `Đánh giá ${stars} sao`, exact: true }).click();
+    await page.getByRole('button', { name: previous.rating.mine ? 'Cập nhật đánh giá' : 'Gửi đánh giá', exact: true }).click();
+    await page.getByText(`Đã lưu đánh giá ${stars} sao của bạn.`, { exact: true }).waitFor();
+    assert.equal((await request(feedbackPath, login.token)).rating.mine, stars);
     await page.getByRole('button', { name: 'Đóng', exact: true }).click();
     await page.getByLabel('Tìm trên bản đồ', { exact: true }).fill('');
     await page.getByRole('button', { name: 'Thời tiết', exact: true }).click();
@@ -87,7 +94,7 @@ try {
   });
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await mobile.addInitScript(token => { if (window === window.top) localStorage.setItem('di-chung-token', token); }, login.token);
-  const phone = await mobile.newPage(); phone.on('pageerror', e => errors.push(e.message));
+  const phone = await mobile.newPage(); phone.on('pageerror', e => errors.push(e.stack || e.message));
   await phone.goto(`${app}/#/map/dalat-08`);
   await check('Mobile opens detail deep link, draggable preview, filters and full-screen map', async () => {
     await phone.getByRole('button', { name: 'Xem chi tiết', exact: true }).waitFor({ timeout: 30000 });
@@ -120,6 +127,19 @@ try {
     await failure.getByText('Hồ Xuân Hương', { exact: true }).click();
     await failure.getByRole('button', { name: 'Xem chi tiết', exact: true }).waitFor();
     await failure.close();
+  });
+  await check('A selection made while the map is hidden is focused after it becomes visible', async () => {
+    await page.goto(`${app}/#/map/city:dalat`);
+    const iframe = page.locator('iframe');
+    await page.frameLocator('iframe').locator('.cluster').first().waitFor();
+    await iframe.evaluate(el => { el.style.display = 'none'; });
+    await page.getByLabel('Tìm trên bản đồ', { exact: true }).fill('Ga Da Lat');
+    await page.getByText('1 / 80 điểm trên bản đồ', { exact: true }).waitFor();
+    await page.getByText('Ga Đà Lạt', { exact: true }).click();
+    const frame = page.frames().find(f => f.parentFrame());
+    await frame.waitForFunction(() => markers.get('dalat-08')?.selected, undefined, { polling: 100 });
+    await iframe.evaluate(el => { el.style.removeProperty('display'); });
+    await frame.waitForFunction(() => map.getZoom() === 16 && map.getCenter().distanceTo(markers.get('dalat-08').marker.getLatLng()) < 20);
   });
   await check('Legacy deep link without verified coordinates explains why a marker is unavailable', async () => {
     await page.goto(`${app}/?legacy=map#/map/dalat-02`);

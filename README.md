@@ -68,7 +68,7 @@ Sao chép `apps/server/.env.example` thành `apps/server/.env`, rồi điền nh
 npm.cmd run start -w @di-chung/mobile
 ```
 
-Quét QR bằng Expo Go tương thích SDK của dự án. API phải truy cập được từ thiết bị. HTTP phù hợp phát triển nội bộ; bản triển khai dùng HTTPS. Build native riêng cho Android cần cấu hình khóa Google Maps để hiển thị bản đồ nền.
+Quét QR bằng Expo Go tương thích SDK của dự án. API phải truy cập được từ thiết bị. HTTP phù hợp phát triển nội bộ; bản triển khai dùng HTTPS. Android hiện dùng Leaflet/OpenStreetMap, không cần Google Maps key; build lại APK để nhận bản đồ mới. Nền bản đồ cần Internet; Mock Mode không có ảnh radar quan sát.
 
 ## PostgreSQL riêng — tùy chọn
 

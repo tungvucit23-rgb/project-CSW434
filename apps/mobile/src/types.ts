@@ -113,6 +113,16 @@ export type Comment = {
   createdAt: string;
   editedAt: string | null;
 };
+export type PlaceComment = Comment & { placeId: string };
+export type PlaceFeedback = {
+  groupId: string;
+  placeId: string;
+  rating: { average: number | null; count: number; mine: number | null };
+  comments: PlaceComment[];
+  nextCursor: string | null;
+};
+export type PlaceActivity = { placeId: string; ratingAverage: number | null; ratingCount: number; commentCount: number };
+export type GroupPlaceActivity = { groupId: string; places: PlaceActivity[] };
 export type ProviderStatus = {
   provider: string;
   status: "OK" | "MISSING" | "ERROR" | "STALE";

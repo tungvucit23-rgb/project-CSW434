@@ -1,6 +1,86 @@
 [
   {
     "method": "GET",
+    "path": "/groups/:id/place-activity",
+    "auth": "member",
+    "requestType": "path group id",
+    "responseType": "GroupPlaceActivity",
+    "status": "existing",
+    "screens": [
+      "map"
+    ],
+    "errors": [
+      400,
+      401,
+      403,
+      404,
+      429,
+      500,
+      501
+    ],
+    "events": [
+      "place:feedback",
+      "comment:created",
+      "comment:updated",
+      "comment:deleted"
+    ],
+    "fixture": "group-scoped rating and place comment aggregates"
+  },
+  {
+    "method": "GET",
+    "path": "/groups/:id/places/:placeId/feedback",
+    "auth": "member",
+    "requestType": "path group id and placeId; optional cursor",
+    "responseType": "PlaceFeedback",
+    "status": "existing",
+    "screens": [
+      "map",
+      "placeDetail"
+    ],
+    "errors": [
+      400,
+      401,
+      403,
+      404,
+      429,
+      500,
+      501
+    ],
+    "events": [
+      "place:feedback",
+      "comment:created",
+      "comment:updated",
+      "comment:deleted"
+    ],
+    "fixture": "state.comments / state.placeRatings scoped by group/place"
+  },
+  {
+    "method": "PUT",
+    "path": "/groups/:id/places/:placeId/rating",
+    "auth": "member",
+    "requestType": "{rating:integer 1..5}",
+    "responseType": "{ok:true;rating:number}",
+    "status": "existing",
+    "screens": [
+      "map",
+      "placeDetail"
+    ],
+    "errors": [
+      400,
+      401,
+      403,
+      404,
+      429,
+      500,
+      501
+    ],
+    "events": [
+      "place:feedback"
+    ],
+    "fixture": "one rating per group/place/user"
+  },
+  {
+    "method": "GET",
     "path": "/health",
     "auth": "public",
     "requestType": "none",
@@ -460,6 +540,29 @@
     "events": [
       "wishlist:updated",
       "activity:created"
+    ],
+    "fixture": "state.groups[0].wishlist"
+  },
+  {
+    "method": "PATCH",
+    "path": "/groups/:id/wishlist/:placeId",
+    "auth": "member",
+    "requestType": "{note:string(<=500)}; path id,placeId: string",
+    "responseType": "Place[]",
+    "status": "existing",
+    "screens": [
+      "wishlist"
+    ],
+    "errors": [
+      400,
+      401,
+      403,
+      404,
+      429,
+      500
+    ],
+    "events": [
+      "wishlist:updated"
     ],
     "fixture": "state.groups[0].wishlist"
   },

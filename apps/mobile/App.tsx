@@ -87,6 +87,7 @@ import {
 } from "./src/ui";
 import RadarMap from "./src/RadarMap";
 import MapExplorer from "./src/map/MapExplorer";
+import PlaceCommunity from "./src/components/PlaceCommunity";
 import TravelMap from "./src/map/TravelMap";
 import { PlaceCover, PlaceFacts, feeText } from "./src/map/PlaceFacts";
 import { WeatherInsight } from "./src/map/WeatherInsight";
@@ -486,9 +487,9 @@ export default function App() {
   return (
     <AppContext.Provider value={ctx}>
       <StatusBar style="dark" />
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, flexDirection: "row", paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight || 24 : 0, paddingBottom: Platform.OS === "android" ? 18 : 0 }}>
+      <SafeAreaView style={{ flex: 1, width: '100%', backgroundColor: C.bg, flexDirection: "row", paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight || 24 : 0, paddingBottom: Platform.OS === "android" ? 18 : 0 }}>
         {token && desktop && !fullMapRoute(route.name) && <Sidebar />}
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, minWidth: 0 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, minWidth: 0, ...(fullMapRoute(route.name) ? { width: '100%' } : {}) }}>
           {token && !fullMapRoute(route.name) && (
             <View style={[S.topbar, { paddingHorizontal: desktop ? 36 : 20 }]}>
               {!desktop ? (
@@ -1857,7 +1858,7 @@ function MembersScreen() {
 }
 
 function TravelScreen() {
-  const { token, cities, route, detail, go, back, run, busy, refresh, notify, revision, error: appError } = useApp();
+  const { token, user, cities, route, detail, go, back, refresh, notify, revision, error: appError } = useApp();
   const cityRoute = route.id?.startsWith("city:") ? route.id.slice(5) : undefined;
   const focus = useResource<Place>(!cityRoute && route.id ? `/places/${encodeURIComponent(route.id)}` : null);
   const cityId = cityRoute || focus.data?.cityId;
@@ -1866,15 +1867,10 @@ function TravelScreen() {
   if ((!cityRoute && !focus.data && focus.loading) || (!cities.length && !focus.error)) return <View style={{ padding: 32 }}><ActivityIndicator color={C.green} /><Button label="Quay lại" onPress={back} variant="ghost" /></View>;
   if (!city) return <View style={{ padding: 24, gap: 12 }}><Notice warning>{focus.error || "Không tìm thấy thành phố của điểm đến. Hãy chọn lại từ Khám phá."}</Notice><Button label="Thử lại" onPress={refresh} /><Button label="Quay lại khám phá" onPress={() => go("discover")} variant="secondary" /></View>;
   if (!cityRoute && focus.data && !mappable(focus.data)) return <View style={{ padding: 24, gap: 12 }}><Empty title="Chưa thể định vị điểm này" text={`${focus.data.name} chưa có tọa độ được đối chiếu. Đi Chung giữ thông tin cũ để bảo toàn lịch trình; chưa thể chọn marker cho điểm này.`} action="Khám phá thành phố" onAction={() => go("map", `city:${city.id}`)} /><Button label="Quay lại" onPress={back} variant="secondary" /></View>;
-  return <MapExplorer key={city.id} city={city} cities={cities} token={token} detail={detail} focus={focus.data} onRefresh={refresh} openRecommendations={route.name === 'recommendations'} onCity={id => go('recommendations', `city:${id}`)} onPlanner={ids => {
+  return <MapExplorer key={city.id} city={city} cities={cities} token={token} user={user} detail={detail} focus={focus.data} onRefresh={refresh} openRecommendations={route.name === 'recommendations'} onCity={id => go('recommendations', `city:${id}`)} onPlanner={ids => {
     if (detail && detail.group.cityId !== city.id) { notify('Chọn hoặc tạo nhóm cùng thành phố trước khi lập lịch từ các điểm này.'); go('groups'); return; }
     go('aiSetup', ids.length ? ids.join(',') : undefined);
-  }} onBack={back} onDetails={id => go("placeDetail", id)} busy={busy} revision={revision} onAdd={p => run(`map-wish-${p.id}`, async () => {
-    if (!detail) throw new Error("Tạo hoặc chọn nhóm trước khi thêm điểm đến.");
-    if (detail.group.cityId !== p.cityId) throw new Error("Hãy chọn nhóm có cùng thành phố với điểm đến.");
-    await request(`/groups/${detail.group.id}/wishlist`, token, "POST", { placeId: p.id });
-    refresh(); notify("Đã thêm điểm đến vào danh sách của cả nhóm.");
-  })} />;
+  }} onBack={back} onDetails={id => go("placeDetail", id)} revision={revision} />;
 }
 
 function ItineraryScreen() {
@@ -2079,7 +2075,7 @@ function DiscoverScreen() {
 }
 
 function PlaceScreen() {
-  const { route, token, detail, cities, go, run, busy, refresh, notify } = useApp();
+  const { route, token, user, detail, cities, go, notify, revision } = useApp();
   const {
     data: place,
     loading,
@@ -2087,7 +2083,6 @@ function PlaceScreen() {
   } = useResource<Place>(route.id ? `/places/${route.id}` : null);
   const weather = useResource<WeatherSummary>(detail && place && detail.group.cityId === place.cityId ? `/groups/${detail.group.id}/weather?mode=${detail.group.mode.toLowerCase()}` : null);
   if (!place) return <ResourceState loading={loading} error={error} />;
-  const inWishlist = detail?.wishlist.some((p) => p.id === place.id);
   return (
     <View style={U.stack}>
       <PlaceCover place={place} height={260} />
@@ -2106,6 +2101,7 @@ function PlaceScreen() {
       </Row>
       <Txt>{place.description}</Txt>
       <PlaceFacts place={place} />
+      <PlaceCommunity key={place.id} placeId={place.id} group={detail?.group.cityId === place.cityId ? detail.group : null} token={token} user={user} revision={revision} />
       <Section title="Thời tiết cho điểm dừng" subtitle="Dữ liệu theo ngày chuyến đi, tại tâm thành phố." />
       <WeatherInsight place={place} weather={weatherForTrip(weather.data, detail?.group)} />
       <ResourceState loading={weather.loading} error={weather.error} />
@@ -2116,33 +2112,6 @@ function PlaceScreen() {
         {place.dataQuality ||
           "Giờ mở cửa, giá và tọa độ là dữ liệu tham khảo chưa xác minh. Ảnh minh họa, kiểm tra lại trước khi đến."}
       </Notice>
-      <Button
-        label={
-          inWishlist
-            ? "Đã thêm vào danh sách muốn đi"
-            : "Thêm vào danh sách của nhóm"
-        }
-        icon={inWishlist ? "checkmark" : "heart-outline"}
-        disabled={inWishlist}
-        loading={busy === "add-place"}
-        onPress={() =>
-          run("add-place", async () => {
-            if (!detail)
-              throw new Error("Hãy chọn hoặc tạo một chuyến đi trước.");
-            if (detail.group.cityId !== place.cityId)
-              throw new Error("Điểm đến phải cùng thành phố với nhóm được chọn.");
-            await request(
-              `/groups/${detail.group.id}/wishlist`,
-              token,
-              "POST",
-              { placeId: place.id },
-            );
-            refresh();
-            notify("Cả nhóm đã thấy điểm đến bạn vừa thêm.");
-          })
-        }
-      />
-      {detail && (inWishlist || detail.plans.some(plan => plan.items.some(item => item.placeId === place.id))) ? <CommentsPanel placeId={place.id} /> : <Notice>Thêm điểm đến vào wishlist của nhóm để bắt đầu thảo luận cùng những người đồng hành.</Notice>}
     </View>
   );
 }

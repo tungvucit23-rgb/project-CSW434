@@ -13,11 +13,11 @@ async function api(path, token, method = 'GET', body, status = 200) {
 }
 async function check(name, fn) { await fn(); checks.push(name); console.log('PASS', name); }
 try {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 600; i++) {
     if (child.exitCode != null) throw Error(logs);
     try { if ((await fetch(base + '/api/health')).ok) break; } catch {}
     await new Promise(r => setTimeout(r, 200));
-    if (i === 119) throw Error('Server timeout ' + logs);
+    if (i === 599) throw Error('Server timeout ' + logs);
   }
   const [leader, member, third] = await Promise.all(['leader', 'member', 'third'].map(persona => api('/auth/demo', null, 'POST', { persona })));
   const group = (await api('/groups', leader.token))[0];

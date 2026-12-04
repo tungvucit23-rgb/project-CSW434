@@ -39,6 +39,13 @@ try {
     await page.getByRole('textbox', { name: 'Tìm trên bản đồ', exact: true }).fill('ho xuan huong');
     await text('1 / 80 điểm trên bản đồ').waitFor();
     await page.getByRole('button').filter({ hasText: 'Hồ Xuân Hương' }).first().click();
+    await button('Đánh giá').click();
+    await page.getByRole('radio', { name: 'Đánh giá 5 sao', exact: true }).click();
+    await button('Gửi đánh giá').click(); await text('Đã lưu đánh giá 5 sao của bạn.').waitFor();
+    const activityFrame = page.frames().find(frame => frame.parentFrame());
+    await activityFrame.waitForFunction(() => markers.get('dalat-01')?.size > 36 && markers.get('dalat-01')?.popular === true);
+    await page.getByTestId('chat-message-other').first().waitFor();
+    await button('Thông tin').click();
     await button('Xem chi tiết').waitFor(); await button('Xem chi tiết').click();
     await text('Hồ Xuân Hương').first().waitFor();
     assert.match(page.url(), /placeDetail\/dalat-01/);
@@ -46,7 +53,8 @@ try {
   await check('Wishlist remove and add stay consistent across detail, map and group', async () => {
     await route('wishlist');
     await button('Bỏ Hồ Xuân Hương khỏi danh sách').click();
-    await route('map/dalat-01'); await button('Muốn đi').last().waitFor(); await button('Muốn đi').last().click(); await button('Đã muốn đi').waitFor();
+    await route('discover'); await page.getByRole('textbox', { name: 'Tìm nơi bạn muốn đến', exact: true }).fill('Hồ Xuân Hương');
+    await expect(button('Thêm vào muốn đi')).toHaveCount(1); await button('Thêm vào muốn đi').click(); await button('Đã trong danh sách').waitFor();
     await route('wishlist'); await text('Hồ Xuân Hương').first().waitFor();
   });
   await check('AI preferences produce simulated recommendation cards and map results', async () => {
@@ -91,12 +99,16 @@ try {
     await route('notifications'); await page.getByRole('button').filter({ hasText: 'Chào mừng đến Đi Chung' }).first().click();
     await button('Về thông báo').waitFor(); assert.match(page.url(), /notificationDetail/);
   });
-  await check('Comments support create, edit and delete in the same local state', async () => {
-    await route('placeDetail/dalat-01'); await page.getByRole('textbox', { name: 'Bình luận của bạn', exact: true }).fill('Đi cùng nhau nhé'); await button('Gửi bình luận').click();
-    await expect(page.getByRole('textbox', { name: 'Bình luận của bạn', exact: true })).toHaveValue('');
-    await text('Đi cùng nhau nhé').waitFor(); await text('Sửa').last().click(); await page.getByRole('textbox', { name: 'Chỉnh sửa bình luận của bạn', exact: true }).fill('Hẹn lúc 8 giờ'); await button('Lưu chỉnh sửa').click();
-    await expect(page.getByRole('textbox', { name: 'Bình luận của bạn', exact: true })).toHaveValue('');
-    await text('Hẹn lúc 8 giờ').waitFor(); await text('Xóa').last().click(); await text('Hẹn lúc 8 giờ').waitFor({ state: 'hidden' });
+  await check('Group members see ratings and can create, edit and delete their own place comments', async () => {
+    await route('placeDetail/dalat-01');
+    await text('1 lượt đánh giá').waitFor();
+    await page.getByRole('radio', { name: 'Đánh giá 3 sao', exact: true }).click();
+    await button('Gửi đánh giá').click(); await text('2 lượt đánh giá').waitFor(); await text('4/5').waitFor();
+    await page.getByRole('textbox', { name: 'Bình luận về địa điểm', exact: true }).fill('Đi cùng nhau nhé'); await button('Gửi bình luận địa điểm').click();
+    await expect(page.getByRole('textbox', { name: 'Bình luận về địa điểm', exact: true })).toHaveValue('');
+    await expect(page.getByTestId('chat-message-own').filter({ hasText: 'Đi cùng nhau nhé' })).toBeVisible(); await button('Sửa bình luận địa điểm').last().click(); await page.getByRole('textbox', { name: 'Chỉnh sửa bình luận địa điểm', exact: true }).fill('Hẹn lúc 8 giờ'); await button('Lưu bình luận').click();
+    await expect(page.getByRole('textbox', { name: 'Bình luận về địa điểm', exact: true })).toHaveValue('');
+    await text('Hẹn lúc 8 giờ').waitFor(); await button('Xóa bình luận địa điểm').last().click(); await text('Hẹn lúc 8 giờ').waitFor({ state: 'hidden' });
   });
   await check('Browser back and forward restore protected routes', async () => {
     await route('profile'); await button('Chỉnh sửa hồ sơ').click(); await page.goBack(); await button('Chỉnh sửa hồ sơ').waitFor(); await page.goForward(); await button('Lưu hồ sơ').waitFor();

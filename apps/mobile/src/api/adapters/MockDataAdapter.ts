@@ -26,11 +26,11 @@ export class MockDataAdapter implements DataAdapter {
     this.listeners.add(options); options.onStatus(this.scenario === 'offline' ? 'disconnected' : 'local');
     return { close: () => { this.listeners.delete(options); }, typing: () => { /* No fictional remote users typing. */ } };
   }
-  private event(name: string, groupId?: string, userId?: string) {
+  private event(name: string, groupId?: string, userId?: string, payload?: unknown) {
     for (const listener of this.listeners) {
       if (userId && listener.token !== `mock:${userId}`) continue;
       if (groupId && listener.groupId !== groupId) continue;
-      listener.onEvent({ name, groupId });
+      listener.onEvent({ name, groupId, payload });
     }
   }
   private id(prefix: string) { return `${prefix}-${++this.state.sequence}`; }
@@ -130,6 +130,38 @@ export class MockDataAdapter implements DataAdapter {
       return { ok: true, message: 'DEMO · Đã đổi mật khẩu trong phiên này. Phiên sẽ được đăng xuất.' };
     }
     if (p === '/cities' && method === 'GET') return cities;
+    if (/^\/groups\/[^/]+\/place-activity$/.test(p) && method === 'GET') {
+      const groupId = decodeURIComponent(p.split('/')[2]);
+      const group = this.group(groupId, user.id);
+      const activity = new Map<string, { placeId: string; total: number; ratingCount: number; commentCount: number }>();
+      const get = (placeId: string) => { let item = activity.get(placeId); if (!item) { item = { placeId, total: 0, ratingCount: 0, commentCount: 0 }; activity.set(placeId, item); } return item; };
+      for (const rating of this.state.placeRatings.filter(r => r.groupId === groupId)) { const item = get(rating.placeId); item.ratingCount++; item.total += rating.rating; }
+      for (const comment of this.state.comments.filter(c => c.groupId === groupId && c.placeId)) get(comment.placeId!).commentCount++;
+      return { groupId, places: [...activity.values()].filter(item => places.some(p => p.id === item.placeId && p.cityId === group.group.cityId)).map(({ total, ...item }) => ({ ...item, ratingAverage: item.ratingCount ? Math.round(total / item.ratingCount * 10) / 10 : null })) };
+    }
+    if (/^\/groups\/[^/]+\/places\/[^/]+\/(feedback|rating)$/.test(p)) {
+      const parts = p.split('/'), groupId = decodeURIComponent(parts[2]), placeId = decodeURIComponent(parts[4]);
+      const group = this.group(groupId, user.id);
+      if (!places.some(place => place.id === placeId && place.cityId === group.group.cityId)) fail('NOT_FOUND', 'Địa điểm không thuộc thành phố của nhóm.', 404);
+      if (parts[5] === 'feedback' && method === 'GET') {
+        const ratings = this.state.placeRatings.filter(r => r.groupId === groupId && r.placeId === placeId);
+        const cursor = q.get('cursor');
+        const [time, cursorId] = cursor?.split('|') || [];
+        if (cursor && (!time || !cursorId || !Number.isFinite(Date.parse(time)) || cursor.split('|').length !== 2)) fail('VALIDATION', 'Mốc phân trang không hợp lệ.');
+        const comments = this.scenario === 'empty' ? [] : this.state.comments.filter(c => c.groupId === groupId && c.placeId === placeId && (!cursor || c.createdAt < time || (c.createdAt === time && c.id < cursorId))).sort((a, b) => a.createdAt === b.createdAt ? (a.id < b.id ? 1 : a.id > b.id ? -1 : 0) : a.createdAt < b.createdAt ? 1 : -1);
+        const page = comments.slice(0, 20).map(c => { const author = this.state.users.find(u => u.id === c.userId); return { ...c, userName: author?.name || c.userName, avatarColor: author?.avatarColor || c.avatarColor }; });
+        const last = page.at(-1);
+        return { groupId, placeId, rating: { average: ratings.length ? Math.round(ratings.reduce((total, r) => total + r.rating, 0) / ratings.length * 10) / 10 : null, count: ratings.length, mine: ratings.find(r => r.userId === user.id)?.rating ?? null }, comments: page, nextCursor: comments.length > 20 && last ? `${last.createdAt}|${last.id}` : null };
+      }
+      if (parts[5] === 'rating' && method === 'PUT') {
+        if (!Number.isInteger(b.rating) || b.rating < 1 || b.rating > 5 || Object.keys(b).some(k => k !== 'rating')) fail('VALIDATION', 'Chọn số sao nguyên từ 1 đến 5.');
+        const existing = this.state.placeRatings.find(r => r.groupId === groupId && r.placeId === placeId && r.userId === user.id);
+        if (existing) existing.rating = b.rating;
+        else this.state.placeRatings.push({ groupId, placeId, userId: user.id, rating: b.rating });
+        this.event('place:feedback', groupId, undefined, { placeId });
+        return { ok: true, rating: b.rating };
+      }
+    }
     if (p === '/places' && method === 'GET') return this.scenario === 'empty' ? [] : places.filter(place => (!q.get('cityId') || q.get('cityId') === place.cityId) && (!q.get('q') || normalized(`${place.name} ${place.category}`).includes(normalized(q.get('q')!))) && (!q.get('environment') || q.get('environment') === 'ANY' || q.get('environment') === place.environment) && (!q.get('category') || q.get('category') === place.category));
     if (/^\/places\/[^/]+$/.test(p) && method === 'GET') return places.find(place => place.id === decodeURIComponent(p.split('/')[2])) || fail('NOT_FOUND', 'Điểm đến không còn trong danh mục.', 404);
     if (p === '/radar' && method === 'GET') return { host: 'https://tilecache.rainviewer.com', frames: [], maxZoom: 7, attribution: 'DEMO · Không có ảnh radar quan sát trong mẫu offline. © RainViewer, © OpenStreetMap contributors.', coverageUrl: 'https://www.rainviewer.com/coverage.html' };
@@ -181,7 +213,7 @@ export class MockDataAdapter implements DataAdapter {
       const comment = this.state.comments.find(c => c.id === p.split('/')[2]) || fail('NOT_FOUND', 'Không tìm thấy bình luận.', 404);
       this.group(comment.groupId, user.id);
       if (comment.userId !== user.id) fail('FORBIDDEN', 'Chỉ tác giả sửa hoặc xóa bình luận.', 403);
-      if (method === 'PATCH') { if (!b.content?.trim()) fail('VALIDATION', 'Nhập nội dung bình luận.'); comment.content = b.content.trim(); comment.editedAt = now; this.event('comment:updated', comment.groupId); return comment; }
+      if (method === 'PATCH') { if (typeof b.content !== 'string' || !b.content.trim() || b.content.trim().length > 2000) fail('VALIDATION', 'Bình luận cần từ 1 đến 2.000 ký tự.'); comment.content = b.content.trim(); comment.editedAt = now; this.event('comment:updated', comment.groupId); return comment; }
       if (method === 'DELETE') { this.state.comments = this.state.comments.filter(c => c.id !== comment.id); this.event('comment:deleted', comment.groupId); return { ok: true }; }
     }
     const match = p.match(/^\/groups\/([^/]+)(?:\/(.*))?$/);
@@ -236,7 +268,7 @@ export class MockDataAdapter implements DataAdapter {
         if (!!q.get('placeId') === !!q.get('planId') && method === 'GET') fail('VALIDATION', 'Chọn đúng một điểm đến hoặc phương án.');
         if (method === 'GET') return this.state.comments.filter(c => c.groupId === group.group.id && (q.get('placeId') ? c.placeId === q.get('placeId') : c.planId === q.get('planId')));
         if (method === 'POST') {
-          if (!!b.placeId === !!b.planId || !b.content?.trim()) fail('VALIDATION', 'Chọn đúng một đích và nhập bình luận.');
+          if (!!b.placeId === !!b.planId || typeof b.content !== 'string' || !b.content.trim() || b.content.trim().length > 2000) fail('VALIDATION', 'Chọn đúng một đích và nhập bình luận từ 1 đến 2.000 ký tự.');
           if (b.placeId && !places.some(p => p.id === b.placeId && p.cityId === group.group.cityId)) fail('INVALID_PLACE', 'Điểm đến không thuộc thành phố.');
           if (b.planId && !group.plans.some(p => p.id === b.planId)) fail('NOT_FOUND', 'Phương án không thuộc nhóm.', 404);
           const comment = { id: this.id('comment'), groupId: group.group.id, userId: user.id, userName: user.name, avatarColor: user.avatarColor, placeId: b.placeId || null, planId: b.planId || null, content: b.content.trim(), createdAt: now, editedAt: null };

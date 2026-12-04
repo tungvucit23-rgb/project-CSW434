@@ -17,6 +17,7 @@ const migration=(path:string):[string,string]=>{
  if(path.startsWith('/comments/')) return ['collaboration/comments','comments/{cid}; groups/members'];
  if(path.startsWith('/notifications')) return ['collaboration/notifications','users/{uid}/notifications/{nid}'];
  if(path.startsWith('/plans/')) return path.endsWith('/votes')?['plans/voting','plans/{pid}; plans/{pid}/votes/{uid}; groups; outbox']:['plans/read','plans/{pid}; votes; places'];
+ if(path.endsWith('/place-activity')||path.endsWith('/feedback')||path.endsWith('/rating')) return ['collaboration/place feedback','SQL: place_ratings, comments, places (Firestore: 501)'];
  if(path.includes('/preferences')) return ['groups/preferences','groups/{gid}/preferences/{uid}; groups/members'];
  if(path.includes('/wishlist')) return ['collaboration/wishlist','groups/{gid}/wishlist/{placeId}; places'];
  if(path.includes('/comments')) return ['collaboration/comments','comments; groups/members; wishlist/plans'];
@@ -31,6 +32,7 @@ const migration=(path:string):[string,string]=>{
 };
 const verified=new Set(['GET /health','POST /auth/demo','POST /auth/register','GET /cities','GET /places','GET /places/:id','GET /groups','POST /groups','POST /groups/join','GET /groups/:id','PATCH /groups/:id','GET /groups/:id/preferences','PATCH /groups/:id/preferences','POST /groups/:id/wishlist','GET /groups/:id/comments','POST /groups/:id/comments','GET /plans/:id','POST /groups/:id/plans/generate','POST /plans/:id/votes','POST /groups/:id/demo/rain','POST /groups/:id/rain-reports','GET /groups/:id/verification','GET /groups/:id/activity']);
 const producerEvents:Record<string,string[]>={
+ 'PUT /groups/:id/places/:placeId/rating':['place:feedback'],
  'POST /groups/join':['group:updated','activity:created'],
  'PATCH /groups/:id':['group:updated','activity:created'],
  'PATCH /groups/:id/preferences':['group:updated','activity:created'],
@@ -48,6 +50,9 @@ const producerEvents:Record<string,string[]>={
 const domainCodes=(path:string)=>path.includes('/votes')?'VOTE_CLOSED, VOTE_EXPIRED, NOT_ELIGIBLE, STALE_BASE, CONSTRAINTS_CHANGED':path==='/ai/recommendations'?'GROUP_CONSTRAINTS_CHANGED (409), INVALID_PREFERRED_PLACE (422), DISCOVERY_RATE_LIMIT (429)':path.endsWith('/plans/generate')?'MODE_MISMATCH, STALE_BASE, CONSTRAINTS_CHANGED (409), INVALID_PLANNER_PLACES (422)':path==='/radar'?'RADAR_UNAVAILABLE (502)':path.startsWith('/auth/')?'UNAUTHORIZED (401); handler có thể không có code với bad credential; hai password code chưa có':path.startsWith('/groups')?'LEADER_REQUIRED (403) ở leader action; lỗi membership thường 404 để không lộ group':'Các lỗi chung; không giả định luôn có code';
 const clean=(value:string)=>value.replaceAll('|','\\|').replaceAll('\n',' ');
 const purpose:Record<string,string>={
+ 'GET /groups/:id/place-activity':'Tổng hợp lượt đánh giá và bình luận theo địa điểm trong nhóm.',
+ 'GET /groups/:id/places/:placeId/feedback':'Đọc điểm đánh giá và bình luận theo trang.',
+ 'PUT /groups/:id/places/:placeId/rating':'Lưu điểm đánh giá của thành viên cho địa điểm.',
  'GET /health':'Kiểm tra khả năng phục vụ, DB và capability flags.',
  'POST /auth/register':'Tạo tài khoản và trả phiên cùng profile.', 'POST /auth/login':'Đăng nhập tài khoản thường; API SQL không cho login account demo bằng password.', 'POST /auth/demo':'Đăng nhập persona demo đã seed khi được phép.',
  'GET /auth/me':'Đọc profile chính caller.', 'PATCH /auth/me':'Sửa tên/màu profile của caller.', 'POST /auth/forgot-password':'Yêu cầu khôi phục password qua email. AUTH_PROVIDER=firebase gửi email qua Firebase Auth và trả cùng một câu cho mọi email (không lộ tài khoản tồn tại); legacy trả 501 NOT_IMPLEMENTED vì không có dịch vụ email.', 'POST /auth/change-password':'Reauthenticate bằng mật khẩu hiện tại rồi đổi password. Firebase: kiểm cùng UID, đổi mật khẩu và thu hồi mọi phiên (token cũ 401). Legacy: đổi hash scrypt; JWT cũ còn hiệu lực đến khi hết hạn. Tài khoản DEMO bị từ chối (403).',
@@ -60,6 +65,7 @@ const purpose:Record<string,string>={
  'GET /groups/:id/comments':'Đọc comments chưa bị xóa của đúng một target. Không có query thì giữ mảng cũ (tối đa 300, cũ trước). Tùy chọn ?limit=1..300 (lớn hơn mức tối đa thì giảm về mức đó)&cursor=: một trang + header X-Next-Cursor; cursor sai trả 400.', 'POST /groups/:id/comments':'Thêm comment tới target hợp lệ.', 'PATCH /comments/:id':'Author đang là member sửa comment.', 'DELETE /comments/:id':'Author soft-delete comment.', 'GET /notifications':'Đọc thông báo riêng caller. Không có query thì giữ mảng cũ (tối đa 200, mới trước). Tùy chọn ?limit=1..300 (lớn hơn mức tối đa thì giảm về mức đó)&cursor=: một trang + header X-Next-Cursor; cursor sai trả 400.', 'PATCH /notifications/:id/read':'Owner đánh dấu read idempotent.', 'GET /groups/:id/activity':'Đọc activity history được backend lưu. Không có query thì giữ mảng cũ (tối đa 100, mới trước). Tùy chọn ?limit=1..300 (lớn hơn mức tối đa thì giảm về mức đó)&cursor=: một trang + header X-Next-Cursor; cursor sai trả 400.'
 };
 const sourceErrors:Record<string,number[]>={
+ 'GET /groups/:id/place-activity':[401,404,429,500,501], 'GET /groups/:id/places/:placeId/feedback':[400,401,404,429,500,501], 'PUT /groups/:id/places/:placeId/rating':[400,401,404,429,500,501],
  'GET /health':[429,500], 'POST /auth/register':[400,409,429,500], 'POST /auth/login':[400,401,429,500],'POST /auth/forgot-password':[400,429,501,503],'POST /auth/change-password':[400,401,403,429,503], 'POST /auth/demo':[400,403,404,429,500], 'GET /auth/me':[401,429,500], 'PATCH /auth/me':[400,401,404,429,500],
  'GET /cities':[401,429,500], 'GET /places':[400,401,429,500], 'GET /places/:id':[401,404,429,500],
  'GET /groups':[401,429,500], 'POST /groups':[400,401,403,409,429,500], 'POST /groups/join':[400,401,404,429,500], 'GET /groups/:id':[401,404,429,500], 'PATCH /groups/:id':[400,401,403,404,422,429,500],
@@ -93,7 +99,7 @@ for(const r of routes){
  const staticRoute=r.name==='help';
  doc+=`| ${r.name} — ${r.title} | ${staticRoute?'Không request; nội dung tĩnh':ops.length?'request<T>; subscribeData khi có group event':'Shared context từ group/cities; không gọi method giả'} | ${clean(apis.join('; ')||(staticRoute?'—':'GET /groups/:id, GET /cities (context)'))} | ${clean([...new Set(mappings.map(m=>m[0]))].join('; ')||'frontend')} | ${clean([...new Set(mappings.map(m=>m[1]))].join('; ')||'—')} |\n`;
 }
-doc+='\nRecommendation setup/results là hai state của recommendations/MapExplorer, không route thứ 41. Filters dùng Discover state; budget/profile/history reuse đúng DTO. Riêng realtime phụ thuộc các event ở từng endpoint và reconnect refetch.\n\nUnknown protected paths có thể bị JWT middleware trả 401 trước khi tới 404; password recovery hiện không phải một public handler thật. Các HTTP error status dưới đây lấy theo handler/middleware hiện tại, không lấy từ danh sách lỗi mock.\n\n## Chi tiết 40 operation\n\n';
+doc+='\nRecommendation setup/results là hai state của recommendations/MapExplorer, không route thứ 41. Filters dùng Discover state; budget/profile/history reuse đúng DTO. Riêng realtime phụ thuộc các event ở từng endpoint và reconnect refetch.\n\nUnknown protected paths có thể bị JWT middleware trả 401 trước khi tới 404. Các HTTP error status dưới đây lấy theo handler/middleware hiện tại, không lấy từ danh sách lỗi mock.\n\n## Chi tiết '+endpointContracts.length+' operation\n\n';
 const coverage=[];
 for(const e of endpointContracts){
  const path=normalize(e.path),key=e.method+' '+path;
@@ -118,7 +124,7 @@ for(const e of endpointContracts){
  coverage.push({method:e.method,path,status:state,sourceHandlerFile:handler?.file||null,sourceHandlerLine:handler?.line||null,targetNeedsMigration:!proposed,targetMissing:proposed,module,collection,screens:e.screens,sourceErrors:sourceErrors[key]||null,realtime:producerEvents[key]||[],viewDependencies:e.events});
 }
 doc+='## TypeScript đúng với frontend hiện tại\n\nĐây là snapshot tự sinh từ source, không phải bộ type viết lại cho Firestore. Khi thay type phải cập nhật source/contract và regenerate cùng PR. Firestore DB model ở Database plan khác wire DTO ở chỗ Timestamp và references.\n\n```ts\n'+await read('apps/mobile/src/types.ts')+'\n'+await read('apps/mobile/src/api/contracts/adapter.ts')+'\n```\n\n## Socket contract\n\nHandshake auth:{token}; group:join {groupId} → ACK {ok:boolean,error?:string}; group:leave {groupId}. Payload domain event chứa groupId (personal notification có thể không có). comment:typing chỉ một target, có typing:boolean; server thêm userId/userName, client expire sau 4 giây. Server kiểm membership/target/token; frontend reconnect join lại rồi refetch, không giả định đã nhận mọi event. Target outbox commit + publish không đổi tên event.\n\n## Phạm vi xác minh\n\nCác endpoint migration chưa chạy Firebase. LIVE OpenAI/weather và radar provider không được coi đã xác minh chỉ vì có fixture. Bằng chứng test thực, missing integrations và hạn chế nằm trong [VERIFICATION](VERIFICATION.md), [CONTRACT_CLARIFICATIONS](CONTRACT_CLARIFICATIONS.md).\n';
-await writeFile(resolve(root,'docs/team/API_CONTRACT.md'),doc);
+await writeFile(resolve(root,'docs/team/API_CONTRACT.md'),doc.replace(/(?<=\S) $/gm, ''));
 await writeFile(resolve(root,'docs/team/examples/api-coverage.json'),JSON.stringify({auditedOn:'2026-11-17',routes,operations:coverage,firestoreSchemaCollections:models.collections.length},null,2)+'\n');
 
 const table=audit.packages.map((p:any)=>`| ${p.name} | ${clean(p.declared.map((d:any)=>`${d.path}: ${d.range}`).join('; ')||'Chưa khai báo')} | ${p.locked||'Chưa có'} | ${p.installed||'Chưa cài'} |`).join('\n');

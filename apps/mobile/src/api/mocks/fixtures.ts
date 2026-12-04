@@ -58,6 +58,7 @@ export function planFixture(group: GroupDetail['group'], selected: Place[], now:
   };
 }
 export type MockState = {
+  placeRatings: { groupId: string; placeId: string; userId: string; rating: number }[];
   users: User[]; passwords: Record<string, string>; groups: GroupDetail[]; preferences: Record<string, Preferences>;
   comments: Comment[]; notifications: (Notification & { userId: string })[]; activity: Record<string, Activity[]>; alerts: Alert[];
   votes: Record<string, Record<string, 'YES' | 'NO'>>; electorates: Record<string, string[]>; sequence: number;
@@ -72,6 +73,7 @@ export function createFixtures(now: Date): MockState {
   const rejected = planFixture(group, places.slice(4, 7), stamp, 'mock-rejected', 2); rejected.status = 'REJECTED'; rejected.noVotes = 2;
   const pending = planFixture(group, places.slice(1, 5), stamp, 'mock-pending', 3); pending.yesVotes = 1;
   return {
+    placeRatings: [],
     users: demoUsers.map(u => ({ ...u })), passwords: Object.fromEntries(demoUsers.map(u => [u.id, DEMO_PASSWORD])),
     groups: [{ group, members: demoUsers.map((u, i) => ({ ...u, role: i ? 'MEMBER' : 'LEADER' })), wishlist: places.slice(0, 8), currentPlan: approved, plans: [pending, rejected, approved] }],
     preferences: Object.fromEntries(demoUsers.map(u => [`${group.id}:${u.id}`, { ...defaultPreferences }])),

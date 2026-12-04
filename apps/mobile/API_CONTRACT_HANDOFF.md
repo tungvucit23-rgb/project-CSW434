@@ -1,6 +1,6 @@
 # API contract handoff
 
-Base URL: EXPO_PUBLIC_API_URL; client appends /api. Existing names/payloads are preserved from ../../docs/API-CONTRACT.md and the current API implementation, inspected read-only. 40 operations are specified below; only the two password operations are new proposals. No backend or database code was changed.
+Base URL: EXPO_PUBLIC_API_URL; client appends /api. Existing names/payloads are preserved from ../../docs/API-CONTRACT.md and the current API implementation. Group-only place feedback and its SQL migration are documented in ../../docs/PLACE-FEEDBACK.md. 44 operations are specified below; only the two password operations are new proposals. The place-feedback addition updates the existing SQL backend; Firebase integration remains a separate backend/database workstream.
 
 Public routes have no Bearer header. All other routes use Authorization: Bearer <session-token>. Group reads require membership; mutations additionally require leader/author checks as indicated. The server is authoritative for every permission, electorate, revision, vote, approval and verified weather fact. Client role checks are presentation only.
 
@@ -16,14 +16,93 @@ Members, the approved itinerary and version history are already returned by GET 
 
 ## Realtime
 
-Current integration: Socket.io handshake auth:{token}; emit group:join {groupId} and wait for {ok:boolean,error?:string}; group:leave on cleanup. Events listed per endpoint invalidate REST state. Personal notifications are filtered to the authenticated user. On every reconnect, rejoin the authorized room and refetch authoritative REST state. Events must include groupId except personal notifications. comment:typing carries one target and typing:boolean and is ephemeral, with 4-second expiry. Remove handlers and disconnect on group change/logout/unmount. No mock multi-device synchronization is claimed.
+Current integration: Socket.io handshake auth:{token}; emit group:join {groupId} and wait for {ok:boolean,error?:string}; group:leave on cleanup. Events listed per endpoint invalidate REST state. Personal notifications are filtered to the authenticated user. On every reconnect, rejoin the authorized room and refetch authoritative REST state. Events must include groupId except personal notifications. place:feedback carries groupId/placeId and is sent only to the authorized group room. comment:typing carries one target and typing:boolean and is ephemeral, with 4-second expiry. Remove handlers and disconnect on group change/logout/unmount. No mock multi-device synchronization is claimed.
 
 ## Endpoint details
+
+### GET /groups/:id/place-activity
+
+- Status: **Existing agreed interface**
+- Authorization: member.
+- Request type: `path group id`
+- Response type: `GroupPlaceActivity`
+- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Related routes: map
+- Mock fixture: group-scoped rating and place comment aggregates
+- Realtime: place:feedback, comment:created, comment:updated, comment:deleted
+
+Request example: no JSON body (path/query as shown).
+
+Response example:
+
+```json
+{
+  "groupId": "mock-dalat",
+  "places": []
+}
+```
+
+### GET /groups/:id/places/:placeId/feedback
+
+- Status: **Existing agreed interface**
+- Authorization: member.
+- Request type: `path group id and placeId; optional cursor`
+- Response type: `PlaceFeedback`
+- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Related routes: map, placeDetail
+- Mock fixture: state.comments / state.placeRatings scoped by group/place
+- Realtime: place:feedback, comment:created, comment:updated, comment:deleted
+
+Request example: no JSON body (path/query as shown).
+
+Response example:
+
+```json
+{
+  "groupId": "mock-dalat",
+  "placeId": "dalat-01",
+  "rating": {
+    "average": null,
+    "count": 0,
+    "mine": null
+  },
+  "comments": [],
+  "nextCursor": null
+}
+```
+
+### PUT /groups/:id/places/:placeId/rating
+
+- Status: **Existing agreed interface**
+- Authorization: member.
+- Request type: `{rating:integer 1..5}`
+- Response type: `{ok:true;rating:number}`
+- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Related routes: map, placeDetail
+- Mock fixture: one rating per group/place/user
+- Realtime: place:feedback
+
+Request example:
+
+```json
+{
+  "rating": 5
+}
+```
+
+Response example:
+
+```json
+{
+  "ok": true,
+  "rating": 5
+}
+```
 
 ### GET /health
 
 - Status: **Existing agreed interface**
-- Authorization: public. 
+- Authorization: public.
 - Request type: `none`
 - Response type: `{status:string;database:string;llmConfigured:boolean;demoEnabled:boolean}`
 - Errors: 500, 503 (shared meanings above).
@@ -47,7 +126,7 @@ Response example:
 ### POST /auth/register
 
 - Status: **Existing agreed interface**
-- Authorization: public. 
+- Authorization: public.
 - Request type: `AuthInput & {name:string}`
 - Response type: `AuthResult`
 - Errors: 400, 409, 429, 500 (shared meanings above).
@@ -82,7 +161,7 @@ Response example:
 ### POST /auth/login
 
 - Status: **Existing agreed interface**
-- Authorization: public. 
+- Authorization: public.
 - Request type: `AuthInput`
 - Response type: `AuthResult`
 - Errors: 400, 401, 429, 500 (shared meanings above).
@@ -116,7 +195,7 @@ Response example:
 ### POST /auth/demo
 
 - Status: **Existing agreed interface**
-- Authorization: public. 
+- Authorization: public.
 - Request type: `{persona?:'leader'|'member'|'third'}`
 - Response type: `AuthResult`
 - Errors: 400, 403, 404, 429, 500 (shared meanings above).
@@ -149,7 +228,7 @@ Response example:
 ### GET /auth/me
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `none`
 - Response type: `User`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -173,7 +252,7 @@ Response example:
 ### PATCH /auth/me
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `{name:string;avatarColor?:string}`
 - Response type: `User`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -204,7 +283,7 @@ Response example:
 ### POST /auth/forgot-password
 
 - Status: **PROPOSED — backend implementation required**
-- Authorization: public. 
+- Authorization: public.
 - Request type: `PasswordResetInput`
 - Response type: `ActionResult`
 - Errors: 400, 429, 501, 503 (shared meanings above).
@@ -232,7 +311,7 @@ Response example:
 ### POST /auth/change-password
 
 - Status: **PROPOSED — backend implementation required**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `ChangePasswordInput`
 - Response type: `ActionResult`
 - Errors: 400, 401, 429, 501, 503 (shared meanings above).
@@ -261,7 +340,7 @@ Response example:
 ### GET /cities
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `none`
 - Response type: `City[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -295,7 +374,7 @@ Response example:
 ### GET /places?cityId=dalat&q=&environment=&category=
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `query: {cityId?:string;q?:string;environment?:"INDOOR"|"OUTDOOR";category?:string}`
 - Response type: `Place[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -343,7 +422,7 @@ Response example:
 ### GET /places/:id
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `path id: string`
 - Response type: `Place`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -389,7 +468,7 @@ Response example:
 ### GET /groups
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `none`
 - Response type: `Group[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -425,7 +504,7 @@ Response example:
 ### POST /groups
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `{name:string;cityId:string;tripDate:string;startHour:number;endHour:number;budgetPerPersonVnd:number;mode?:'DEMO'|'LIVE'}`
 - Response type: `Group`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -471,7 +550,7 @@ Response example:
 ### POST /groups/join
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `{code:string}`
 - Response type: `Group`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -511,7 +590,7 @@ Response example:
 ### GET /groups/:id
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `GroupDetail`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -787,7 +866,7 @@ Response example:
 ### GET /groups/:id/preferences
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Preferences (current user)`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -815,7 +894,7 @@ Response example:
 ### PATCH /groups/:id/preferences
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `Pick<Preferences,"categories"> & Partial<Omit<Preferences,"categories">>`
 - Response type: `Preferences`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -856,7 +935,7 @@ Response example:
 ### GET /groups/:id/wishlist
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Place[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -904,7 +983,7 @@ Response example:
 ### POST /groups/:id/wishlist
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `{placeId:string}`
 - Response type: `Place[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -955,10 +1034,65 @@ Response example:
 ]
 ```
 
+### PATCH /groups/:id/wishlist/:placeId
+
+- Status: **Existing agreed interface**
+- Authorization: member.
+- Request type: `{note:string(<=500)}; path id,placeId: string`
+- Response type: `Place[]`
+- Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
+- Related routes: wishlist
+- Mock fixture: state.groups[0].wishlist
+- Realtime: wishlist:updated
+
+Request example:
+
+```json
+{
+  "note": "Đi buổi sáng"
+}
+```
+
+Response example:
+
+```json
+[
+  {
+    "id": "dalat-01",
+    "cityId": "dalat",
+    "name": "Hồ Xuân Hương",
+    "category": "Thiên nhiên",
+    "environment": "OUTDOOR",
+    "latitude": 11.9450109,
+    "longitude": 108.445363,
+    "sourceUrl": "https://www.openstreetmap.org/relation/2390139",
+    "sourceId": "relation/2390139",
+    "coordinateKind": "OSM_BOUNDING_BOX_CENTER",
+    "sourceTimestamp": "2026-11-10T05:57:04Z",
+    "description": "Hồ Xuân Hương — không gian mặt hồ và cảnh quan. Marker đặt tại tâm hình học đối tượng, chưa xác minh cổng vào. Kiểm tra thông tin tiếp cận và hoạt động trước khi đến.",
+    "visitorInfo": {
+      "entranceFeeVnd": null,
+      "openingHours": null,
+      "visitDurationMin": null,
+      "environmentEstimated": true,
+      "verifiedAt": null
+    },
+    "geographyVerified": true,
+    "dataQuality": "OSM_SOURCE_WITH_UNKNOWN_VISITOR_INFO",
+    "priceVnd": 0,
+    "durationMin": 60,
+    "openHour": 8,
+    "closeHour": 20,
+    "imageUrl": "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=640&q=75",
+    "note": "Đi buổi sáng"
+  }
+]
+```
+
 ### DELETE /groups/:id/wishlist/:placeId
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id,placeId: string`
 - Response type: `Place[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -977,7 +1111,7 @@ Response example:
 ### POST /ai/recommendations
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `DiscoveryInput`
 - Response type: `RecommendationResult`
 - Errors: 400, 401, 403, 404, 429, 502, 503 (shared meanings above).
@@ -1116,7 +1250,7 @@ Response example:
 ### GET /groups/:id/plans
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Plan[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1310,7 +1444,7 @@ Response example:
 ### GET /plans/:id
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Plan`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1400,7 +1534,7 @@ Response example:
 ### POST /plans/:id/votes
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `{choice:'YES'|'NO'}`
 - Response type: `Plan`
 - Errors: 400, 401, 403, 404, 409, 429, 500 (shared meanings above).
@@ -1496,7 +1630,7 @@ Response example:
 ### GET /groups/:id/weather?mode=demo|live
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `query: {mode:'demo'|'live'}`
 - Response type: `WeatherSummary`
 - Errors: 400, 401, 403, 404, 429, 502, 503 (shared meanings above).
@@ -1575,7 +1709,7 @@ Response example:
 ### POST /groups/:id/weather/check
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `{mode:'demo'|'live'}`
 - Response type: `{weather:WeatherSummary;alert:Alert|null;proposal:Plan|null}`
 - Errors: 400, 401, 403, 404, 409, 429, 502, 503 (shared meanings above).
@@ -1826,7 +1960,7 @@ Response example:
 ### GET /groups/:id/alerts
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Alert[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1855,7 +1989,7 @@ Response example:
 ### GET /radar
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `none`
 - Response type: `RadarData`
 - Errors: 401, 429, 502, 503 (shared meanings above).
@@ -1880,7 +2014,7 @@ Response example:
 ### POST /groups/:id/rain-reports
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `{latitude:number;longitude:number;accuracyM:number;condition:'RAIN'|'DRY';observedAt?:string}`
 - Response type: `{id:string;verified:boolean;message:string}`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1913,7 +2047,7 @@ Response example:
 ### GET /groups/:id/verification
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Verification`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1939,7 +2073,7 @@ Response example:
 ### GET /groups/:id/comments?placeId=:placeId
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `query: {placeId:string} XOR {planId:string}`
 - Response type: `Comment[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -1971,7 +2105,7 @@ Response example:
 ### POST /groups/:id/comments
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `{content:string} & ({placeId:string} | {planId:string}) [exactly one target]`
 - Response type: `Comment`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -2065,7 +2199,7 @@ Response example:
 ### GET /notifications
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `none`
 - Response type: `Notification[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -2095,7 +2229,7 @@ Response example:
 ### PATCH /notifications/:id/read
 
 - Status: **Existing agreed interface**
-- Authorization: user. 
+- Authorization: user.
 - Request type: `path id: string`
 - Response type: `Notification`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -2123,7 +2257,7 @@ Response example:
 ### GET /groups/:id/activity
 
 - Status: **Existing agreed interface**
-- Authorization: member. 
+- Authorization: member.
 - Request type: `path id: string`
 - Response type: `Activity[]`
 - Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
@@ -2181,6 +2315,8 @@ export type Place = {
   dataQuality?: string;
   geographyVerified?: boolean;
   sourceUrl?: string;
+  /** Group note on a wishlist entry (only on wishlist responses). */
+  note?: string;
   visitorInfo?: {
     entranceFeeVnd: number | null;
     openingHours: string | null;
@@ -2240,6 +2376,8 @@ export type Plan = {
   eligibleCount: number;
   requiredYesVotes: number;
   myVote: "YES" | "NO" | null;
+  /** Frozen electorate with each voter's choice (null = not voted yet). Backend ≥ feat/backend-design-gaps. */
+  ballots?: { userId: string; name: string; avatarColor: string; choice: "YES" | "NO" | null; votedAt: string | null }[];
   deadline: string;
   createdAt: string;
 };
@@ -2262,6 +2400,16 @@ export type Comment = {
   createdAt: string;
   editedAt: string | null;
 };
+export type PlaceComment = Comment & { placeId: string };
+export type PlaceFeedback = {
+  groupId: string;
+  placeId: string;
+  rating: { average: number | null; count: number; mine: number | null };
+  comments: PlaceComment[];
+  nextCursor: string | null;
+};
+export type PlaceActivity = { placeId: string; ratingAverage: number | null; ratingCount: number; commentCount: number };
+export type GroupPlaceActivity = { groupId: string; places: PlaceActivity[] };
 export type ProviderStatus = {
   provider: string;
   status: "OK" | "MISSING" | "ERROR" | "STALE";
@@ -2274,6 +2422,11 @@ export type WeatherSlot = {
   probabilityPct: number | null;
   temperatureC?: number | null;
   windKmh?: number | null;
+  /** Upper median of providers; null when no provider reported it. */
+  humidityPct?: number | null;
+  feelsLikeC?: number | null;
+  /** Majority across providers; the app maps it to its own label/icon (e.g. CLOUDY → "Nhiều mây"). */
+  condition?: WeatherCondition | null;
   level: "NONE" | "LIGHT" | "MODERATE" | "HEAVY" | "UNKNOWN";
   rainVotes: number;
   validSources: number;
@@ -2285,6 +2438,7 @@ export type WeatherSlot = {
     usable: boolean;
   }[];
 };
+export type WeatherCondition = "CLEAR" | "PARTLY_CLOUDY" | "CLOUDY" | "FOG" | "DRIZZLE" | "RAIN" | "HEAVY_RAIN" | "THUNDERSTORM" | "SNOW";
 export type WeatherSummary = {
   demo: boolean;
   fetchedAt: string;
@@ -2325,6 +2479,8 @@ export type Activity = {
   action: string;
   message: string;
   createdAt: string;
+  /** Who did it (current name/colour); null for system entries. Backend ≥ feat/backend-design-gaps. */
+  actor?: { id: string; name: string; avatarColor: string } | null;
 };
 export type RadarData = {
   host: string;

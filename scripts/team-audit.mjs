@@ -27,7 +27,7 @@ const routes = [...titleBlock.matchAll(/^  (\w+): "([^"]+)"/gm)].map(m => ({ nam
 const endpoints = [];
 for (const file of serverFiles) {
   const source = await read(file);
-  for (const m of source.matchAll(/\b(?:api|\w+Routes)\.(get|post|patch|delete)\(\s*['"]([^'"]+)['"]/g))
+  for (const m of source.matchAll(/\b(?:api|\w+Routes)\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g))
     endpoints.push({ method: m[1].toUpperCase(), path: m[2], file, line: source.slice(0, m.index).split('\n').length });
 }
 const report = { auditedOn: '2026-11-17', timezone: 'Asia/Ho_Chi_Minh', runtimeNode: process.version, manifests, packages, lockDrift, routes, endpoints, sqlTables: [...(await read('apps/server/migrations/001_initial.sql')).matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(m=>m[1]) };

@@ -9,7 +9,7 @@ Ngày đọc source/lock/installed: 17/11/2026. “Range” là package.json; �
 | typescript | apps/mobile/package.json: ~5.9.2; apps/server/package.json: ^5.9.3 | 5.9.3 | 5.9.3 |
 | express | apps/server/package.json: ^5.1.0 | 5.3.0 | 5.3.0 |
 | firebase | Chưa khai báo | Chưa có | Chưa cài |
-| firebase-admin | Chưa khai báo | Chưa có | Chưa cài |
+| firebase-admin | apps/server/package.json: 14.5.1 | 14.5.1 | 14.5.1 |
 | firebase-tools | Chưa khai báo | Chưa có | Chưa cài |
 | @firebase/rules-unit-testing | Chưa khai báo | Chưa có | Chưa cài |
 | @electric-sql/pglite | apps/server/package.json: ^0.3.14 | 0.3.16 | 0.3.16 |

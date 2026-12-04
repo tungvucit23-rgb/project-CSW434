@@ -17,7 +17,7 @@ export class ApiDataAdapter implements DataAdapter {
     });
     client.on('disconnect', () => onStatus('reconnecting'));
     client.on('connect_error', () => onStatus('reconnecting'));
-    ['group:updated', 'wishlist:updated', 'comment:created', 'comment:updated', 'comment:deleted', 'comment:typing', 'plan:created', 'plan:updated', 'plan:applied', 'weather:updated', 'alert:created', 'notification:created', 'activity:created'].forEach(name => client.on(name, payload => onEvent({ name, groupId: payload?.groupId, payload })));
+    ['place:feedback', 'group:updated', 'wishlist:updated', 'comment:created', 'comment:updated', 'comment:deleted', 'comment:typing', 'plan:created', 'plan:updated', 'plan:applied', 'weather:updated', 'alert:created', 'notification:created', 'activity:created'].forEach(name => client.on(name, payload => onEvent({ name, groupId: payload?.groupId, payload })));
     return {
       typing: target => { if (groupId && client.connected) client.emit('comment:typing', { ...target, groupId }); },
       close: () => { if (groupId && client.connected) client.emit('group:leave', { groupId }); client.removeAllListeners(); client.disconnect(); },

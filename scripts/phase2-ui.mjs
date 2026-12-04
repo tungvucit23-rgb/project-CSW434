@@ -69,8 +69,11 @@ try {
     await page.getByRole('button', { name: 'Vì sao điểm này được gợi ý?', exact: true }).waitFor();
   });
   await check('Recommended destination wishlist action persists and all/recommended toggle stays synchronized', async () => {
-    await page.getByRole('button', { name: 'Muốn đi', exact: true }).last().click();
-    await page.getByRole('button', { name: 'Đã muốn đi', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Find My Perfect Trip', exact: true }).click();
+    const saved = page.waitForResponse(r => r.url().endsWith('/wishlist') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: `Lưu ${selected.place.name}`, exact: true }).click();
+    assert.ok((await saved).ok());
+    await page.getByRole('button', { name: 'Đóng gợi ý', exact: true }).click();
     assert.ok((await request(`/groups/${group.id}`, leader.token)).wishlist.some(p => p.id === selected.placeId));
     await page.getByRole('button', { name: 'Đóng', exact: true }).click();
     await page.getByRole('button', { name: 'Tất cả điểm', exact: true }).click();
@@ -108,7 +111,9 @@ try {
   await check('Proposal review preserves majority voting and receives approval through realtime', async () => {
     await page.getByRole('button', { name: 'Xem phương án & biểu quyết', exact: true }).click();
     await page.goto(`${app}/?vote-phase2=1#/vote/${plan.id}`);
+    const vote = page.waitForResponse(r => r.url().endsWith(`/plans/${plan.id}/votes`) && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    assert.ok((await vote).ok());
     const afterOne = await request(`/plans/${plan.id}`, leader.token); assert.equal(afterOne.yesVotes, 1); assert.equal(afterOne.status, 'VOTING');
     assert.equal((await request(`/groups/${group.id}`, leader.token)).group.currentPlanId, before.group.currentPlanId);
     await request(`/plans/${plan.id}/votes`, member.token, 'POST', { choice: 'YES' });

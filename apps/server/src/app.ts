@@ -13,6 +13,7 @@ import { groupRoutes } from "./routes/groups.js";
 import { collaborationRoutes } from "./routes/collaboration.js";
 import { planRoutes } from "./routes/plans.js";
 import { weatherRoutes } from "./routes/weather.js";
+import { placeFeedbackRoutes } from "./routes/place-feedback.js";
 export { validateCommentTarget } from "./routes/collaboration.js";
 
 export const app = express();
@@ -48,6 +49,7 @@ api.use(authRoutes);
 api.use(catalogueRoutes);
 api.use(groupRoutes);
 api.use(collaborationRoutes);
+api.use(placeFeedbackRoutes);
 api.use(planRoutes);
 api.use(weatherRoutes);
 
