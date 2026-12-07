@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   ImageBackground,
   KeyboardAvoidingView,
@@ -26,11 +27,15 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { closeManaged, firebaseConfigured, managedSession, restoreManaged, signInManaged } from './src/api/client/firebaseSession';
+import { DataError } from './src/api/contracts/adapter';
 import * as Location from "expo-location";
 import type { ConnectionState, DataSubscription } from './src/api/contracts/adapter';
 import type { ActionResult, MockScenario } from './src/api/contracts/adapter';
 import { scenarioOptions } from './src/api/mocks/fixtures';
 import { Skeleton } from './src/components/common/Skeleton';
+import { PersonalEditor } from './src/components/PersonalEditor';
+import { disablePush, enablePush, resumePush } from './src/push';
 import { WeatherChart } from './src/components/weather/WeatherChart';
 import { resolveRoute } from './src/navigation/routeModel';
 import { validTripDate } from './src/utils/validation';
@@ -42,6 +47,8 @@ import {
   storage,
   dataSource,
   developmentControls,
+  productionBuild,
+  cacheIdentity,
   mockScenario,
   setDataSource,
   setMockScenario,
@@ -100,6 +107,7 @@ import { environmentOptions, styleOptions } from './src/ai/options';
 const heroImage =
   "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1600&q=85";
 const titles: Record<RouteName, string> = {
+  personal: "Lịch cá nhân",
   login: "Chào bạn, người đồng hành!",
   register: "Bắt đầu hành trình",
   forgotPassword: "Tìm lại tài khoản của bạn",
@@ -222,6 +230,7 @@ export default function App() {
   const [history, setHistory] = useState<Route[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [cities, setCities] = useState<City[]>([]);
+  const cityCache = useRef<{ owner: string; until: number; rows: City[] } | null>(null);
   const [detail, setDetail] = useState<GroupDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -314,6 +323,8 @@ export default function App() {
     }
   };
   const authenticate = async (result: { token: string; user: User }) => {
+    await storage.remove("di-chung-token");
+    await storage.set("di-chung-token-origin", apiUrl);
     await storage.set("di-chung-token", result.token);
     setToken(result.token);
     setUser(result.user);
@@ -329,7 +340,11 @@ export default function App() {
     refresh();
   };
   const logout = async () => {
+    cityCache.current = null;
+    await disablePush(token);
+    await closeManaged();
     await storage.remove("di-chung-token");
+    await storage.remove("di-chung-token-origin");
     setToken(null);
     setUser(null);
     setDetail(null);
@@ -347,17 +362,31 @@ export default function App() {
       try {
       const savedSource = developmentControls ? await storage.get('di-chung-source') : null;
       if (savedSource === 'mock' || savedSource === 'api') setDataSource(savedSource);
-      const savedUrl = await storage.get("di-chung-api");
+      const savedUrl = productionBuild ? null : await storage.get("di-chung-api");
       if (savedUrl) { try { setApiUrl(savedUrl); } catch { await storage.remove('di-chung-api'); } }
-      const saved = await storage.get("di-chung-token");
+      const tokenOrigin = await storage.get("di-chung-token-origin");
+      const originMatches = tokenOrigin === apiUrl || (!productionBuild && !tokenOrigin);
+      const saved = originMatches ? await storage.get("di-chung-token") : null;
+      if (!originMatches) {
+        await storage.remove("di-chung-token");
+        await storage.remove("di-chung-token-origin");
+      }
       if (!saved && Platform.OS === 'web') setRoute(resolveRoute(window.location.hash, false, routeNames));
       if (saved) {
         try {
+          if (managedSession(saved) && (!firebaseConfigured || dataSource !== 'api' || apiUrl !== DEFAULT_API_URL || !await restoreManaged(saved))) {
+            throw new DataError('SESSION_EXPIRED', 'Vui lòng đăng nhập lại.', 401);
+          }
           const u = await request<User>("/auth/me", saved);
           setToken(saved);
           setUser(u);
           setRoute(Platform.OS === 'web' ? resolveRoute(window.location.hash, true, routeNames) : { name: 'home' });
         } catch (e) {
+          if (e instanceof DataError && e.status === 401) await logout();
+          else if (managedSession(saved)) {
+            setToken(saved);
+            setRoute({ name: 'home' });
+          }
           setToast(
             e instanceof Error ? e.message : "Không thể khôi phục phiên.",
           );
@@ -366,15 +395,37 @@ export default function App() {
       } finally { setBooting(false); }
     })();
   }, []);
-  useEffect(() => onSessionExpired(() => { void logout(); notify('Phiên đã hết hạn. Vui lòng đăng nhập lại.'); }), []);
+  useEffect(()=>{
+    if(!token || !managedSession(token) || Platform.OS!=='android') return;
+    let active=true, cleanup=()=>{};
+    void resumePush(token,()=>{if(active) go('notifications');}).then(stop=>{if(active)cleanup=stop;else stop();}).catch(()=>{});
+    return ()=>{active=false;cleanup();};
+  },[token]);
+  useEffect(() => onSessionExpired(expired => {
+    if (expired === token) { void logout(); notify('Phiên đã hết hạn. Vui lòng đăng nhập lại.'); }
+  }), [token]);
+  useEffect(() => {
+    if (!token) return;
+    const change = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => change.remove();
+  }, [token, refresh]);
   useEffect(() => {
     if (!token) return;
     let active = true;
+    const controller = new AbortController();
+    const owner = token + ':' + cacheIdentity();
+    const cached = cityCache.current;
+    const cityRequest = cached?.owner === owner && cached.until > Date.now()
+      ? Promise.resolve(cached.rows)
+      : request<City[]>("/cities", token, "GET", undefined, 45000, controller.signal).then(rows => {
+          if (active) cityCache.current = { owner, until: Date.now() + 300000, rows };
+          return rows;
+        });
     setLoading(true);
     Promise.all([
-      request<Group[]>("/groups", token),
-      request<City[]>("/cities", token),
-      request<Notification[]>("/notifications", token),
+      request<Group[]>("/groups", token, "GET", undefined, 45000, controller.signal),
+      cityRequest,
+      request<Notification[]>("/notifications", token, "GET", undefined, 45000, controller.signal),
     ])
       .then(([g, c, n]) => {
         if (!active) return;
@@ -394,6 +445,7 @@ export default function App() {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [token, revision]);
   useEffect(() => {
@@ -407,7 +459,10 @@ export default function App() {
         if (active) setDetail(result);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) {
+          if (e instanceof DataError && [403,404].includes(e.status)) setDetail(null);
+          setError(e.message);
+        }
       });
     return () => {
       active = false;
@@ -419,6 +474,9 @@ export default function App() {
     const client = subscribeData({ token, groupId: selectedId,
       onStatus: state => { setConnectionState(state); setConnected(state === 'connected' || state === 'local'); },
       onEvent: event => {
+        if (event.name === 'membership:changed' && selectedId === event.groupId) {
+          setDetail(null); setSelectedId(null); setTyping([]);
+        }
         if (event.name === 'comment:typing') {
           const e = event.payload as TypingUser & { typing: boolean };
           if (!e || e.userId === user?.id) return;
@@ -819,14 +877,15 @@ function BottomNav() {
           onPress={() => go(n.name)}
           accessibilityRole="button"
           accessibilityLabel={n.title}
-          style={{ flex: 1, alignItems: "center", gap: 4 }}
+          accessibilityState={{ selected: route.name === n.name }}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 48, gap: 3 }}
         >
           <Icon
             name={n.icon}
-            color={route.name === n.name ? C.green : C.muted}
+            color={route.name === n.name ? C.primary : C.muted}
             size={22}
           />
-          <Txt size={9} color={route.name === n.name ? C.green : C.muted}>
+          <Txt size={11} color={route.name === n.name ? C.primary : C.muted}>
             {
               (
                 {
@@ -895,6 +954,8 @@ function Screen() {
       return <NeedGroup><AlertsScreen /></NeedGroup>;
     case "notificationDetail":
       return <NotificationDetailScreen />;
+    case "personal":
+      return <PersonalScreen />;
     case "home":
       return <HomeScreen />;
     case "groups":
@@ -1017,6 +1078,12 @@ function AuthScreen() {
         throw new Error(
           "Nhập email hợp lệ, mật khẩu ít nhất 8 ký tự và tên ít nhất 2 ký tự.",
         );
+      if (firebaseConfigured && dataSource === 'api' && apiUrl === DEFAULT_API_URL) {
+        if (register) await request('/auth/register', null, 'POST', { email, password, name });
+        const handle = await signInManaged(email.trim(), password);
+        await authenticate({ token: handle, user: await request<User>('/auth/me', handle) });
+        return;
+      }
       await authenticate(
         await request(
           "/auth/" + (register ? "register" : "login"),
@@ -1096,6 +1163,7 @@ function AuthScreen() {
           <View
             style={{ height: 1, backgroundColor: C.line, marginVertical: 7 }}
           />
+          {!productionBuild && <>
           <Row>
             <Pill tone="amber">DEMO</Pill>
             <Txt size={12} color={C.muted}>
@@ -1150,6 +1218,7 @@ function AuthScreen() {
               />
             </Card>
           )}
+          </>}
         </View>
       </View>
       {width > 900 && (
@@ -1187,6 +1256,10 @@ function AuthScreen() {
   );
 }
 
+function PersonalScreen() {
+  const { token, cities, run, busy, notify, go } = useApp();
+  return <PersonalEditor key={token} token={token} cities={cities} run={run} busy={!!busy} notify={notify} openPlace={id => go('placeDetail', id)} />;
+}
 function HomeScreen() {
   const { user, detail, go, groups, selectGroup, connected } = useApp();
   const { width } = useWindowDimensions();
@@ -1212,6 +1285,7 @@ function HomeScreen() {
           />
         )}
       </Row>
+      {dataSource === 'api' && <Button label="Lịch trình cá nhân" onPress={() => go('personal')} />}
       <ImageBackground
         source={{ uri: heroImage }}
         style={{
@@ -1447,9 +1521,17 @@ function GroupCard({ group, onPress }: { group: Group; onPress: () => void }) {
   );
 }
 function GroupsScreen() {
-  const { groups, go, selectGroup, loading } = useApp();
+  const { groups, go, selectGroup, loading, token, run, refresh } = useApp();
+  const inbox=useResource<{groupId:string;groupName:string}[]>(dataSource==='api'?'/invitations':null);
+  const respond=(gid:string,action:string)=>run('invitation',async()=>{
+    await request('/groups/'+gid+'/membership',token,'POST',{action}); refresh();
+  });
   return (
     <View style={U.stack}>
+      {inbox.data?.map(i=><Card key={i.groupId}><Txt bold>Lời mời · {i.groupName}</Txt><Row>
+        <Button label="Chấp nhận" onPress={()=>respond(i.groupId,'accept')}/>
+        <Button label="Từ chối" variant="ghost" onPress={()=>respond(i.groupId,'decline')}/>
+      </Row></Card>)}
       <Row>
         <Button
           label="Tạo chuyến đi"
@@ -1766,10 +1848,30 @@ function DashboardScreen() {
 }
 
 function MembersScreen() {
-  const { detail, route, go, notify } = useApp();
+  const { detail, route, go, notify, token, run, refresh } = useApp();
+  const [email,setEmail]=useState('');
+  const [confirm,setConfirm]=useState<{label:string;action:string;userId?:string}|null>(null);
+  const leader=detail?.group.role==='LEADER';
+  const pending=useResource<{userId:string;email:string}[]>(dataSource==='api' && leader && detail ? '/groups/'+detail.group.id+'/invitations':null);
   if (!detail) return null;
+  const command=(action:string,userId?:string)=>run('membership',async()=>{
+    await request('/groups/'+detail.group.id+'/membership',token,'POST',{action,userId,email:email.trim()});
+    setConfirm(null); setEmail(''); refresh(); notify('Đã cập nhật nhóm.');
+    if (action==='leave'||action==='dissolve') go('groups');
+  });
   return (
     <View style={U.stack}>
+      {dataSource==='api' && <Card>
+        {leader && <><Input label="Email người nhận lời mời" value={email} onChange={setEmail}/>
+          <Button label="Gửi lời mời" disabled={!email.trim()} onPress={()=>command('invite')}/>
+          {pending.data?.map(i=><Button key={i.userId} variant="ghost" label={'Thu hồi lời mời '+i.email} onPress={()=>command('revoke',i.userId)}/>)}
+          {detail.members.filter(m=>m.role!=='LEADER').map(m=><View key={m.id}><Txt bold>{m.name}</Txt><Row>
+            <Button label="Chuyển quyền" variant="secondary" onPress={()=>setConfirm({label:'Chuyển quyền cho '+m.name,action:'transfer',userId:m.id})}/>
+            <Button label="Xóa khỏi nhóm" variant="ghost" onPress={()=>setConfirm({label:'Xóa '+m.name+' khỏi nhóm',action:'remove',userId:m.id})}/>
+          </Row></View>)}</>}
+        <Button label={leader?'Giải tán nhóm':'Rời nhóm'} variant="danger" onPress={()=>setConfirm(leader?{label:'Giải tán nhóm',action:'dissolve'}:{label:'Rời nhóm',action:'leave'})}/>
+        {confirm && <Row><Button label={'Xác nhận · '+confirm.label} variant="danger" onPress={()=>command(confirm.action,confirm.userId)}/><Button label="Hủy" variant="ghost" onPress={()=>setConfirm(null)}/></Row>}
+      </Card>}
       {route.name === "invite" ? (
         <Card
           style={{
@@ -3305,9 +3407,10 @@ function VerificationScreen() {
 }
 
 function NotificationsScreen() {
-  const { notifications, token, run, refresh, go, selectGroup } = useApp();
+  const { notifications, token, run, refresh, go, selectGroup, notify } = useApp();
   return (
     <View style={U.stack}>
+      {Platform.OS==='android' && managedSession(token) && <Button label="Bật thông báo Android" onPress={()=>run('push-enable',async()=>{await enablePush(token!); notify('Đã bật thông báo Android.');})}/>}
       <Txt size={13} color={C.muted}>
         {dataSource === 'mock' ? 'DEMO · Thông báo được lưu trong phiên này. Chạm để đọc chi tiết.' : 'Thông báo được lưu trên máy chủ. Chạm để đánh dấu đã đọc và xem nội dung liên quan.'}
       </Txt>
@@ -3881,6 +3984,7 @@ function SettingsScreen() {
   return (
     <View style={U.stack}>
       <DeveloperDataControls onChanged={refresh} />
+      {!productionBuild && <>
       <Card style={U.stack}>
         <Txt bold size={18}>
           Kết nối máy chủ
@@ -3958,6 +4062,7 @@ function SettingsScreen() {
           <Notice warning>Máy chủ đã tắt chế độ DEMO.</Notice>
         )}
       </Card>
+      </>}
       <Card style={U.stack}>
         <Txt bold>Quyền riêng tư và dữ liệu</Txt>
         <Txt size={13} color={C.muted}>

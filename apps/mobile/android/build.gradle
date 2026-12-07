@@ -6,6 +6,10 @@ buildscript {
     mavenCentral()
   }
   dependencies {
+    if (System.getenv('EXPO_PUBLIC_APP_ENV') == 'production') {
+      classpath('com.google.gms:google-services:4.6.0')
+      classpath('com.google.firebase:perf-plugin:2.0.2')
+    }
     classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
     classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')

@@ -32,8 +32,12 @@ const model=JSON.parse(await text('docs/team/examples/firestore-model.json'));
 const app=await text('apps/mobile/App.tsx');
 const block=app.slice(app.indexOf('const titles:'),app.indexOf('const routeNames'));
 const routeNames=[...block.matchAll(/^  (\w+):/gm)].map(m=>m[1]);
-const serverFiles=['apps/server/src/app.ts',...(await readdir(resolve(root,'apps/server/src/routes'))).filter(f=>f.endsWith('.ts')).map(f=>'apps/server/src/routes/'+f)];
+const serverFiles=['apps/server/src/app.ts','apps/server/src/push.ts',...(await readdir(resolve(root,'apps/server/src/routes'))).filter(f=>f.endsWith('.ts')).map(f=>'apps/server/src/routes/'+f)];
 const handlers=[];
+const personalSource=await text('apps/server/src/routes/personal.ts');
+const base=personalSource.match(/const path = '([^']+)'/)[1];
+for(const match of personalSource.matchAll(/personalRoutes\.(get|post|put|patch|delete)\(path(?:\+'([^']*)')?/g))
+ handlers.push(match[1].toUpperCase()+' '+base+(match[2]||''));
 for(const file of serverFiles)for(const m of (await text(file)).matchAll(/\b(?:api|\w+Routes)\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g))handlers.push(m[1].toUpperCase()+' '+m[2]);
 await check('Coverage khớp routes và handler thật; missing status lấy từ source',async()=>{
  assert.ok(routeNames.length>=40);assert.deepEqual(new Set(api.routes.map(r=>r.name)),new Set(routeNames));
@@ -57,10 +61,12 @@ await check('Schema có paths/fields/validation/example/ACL/index và mapping to
  for(const m of sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g))assert.ok(dbDoc.includes(m[1]),m[1]);
  assert.ok(dbDoc.includes('không import password_hash'));assert.ok(dbDoc.includes('Sau khi Firebase đã có write'));
 });
-await check('Env docs khớp readers hiện tại; template Firebase ghi rõ chưa được đọc',async()=>{
+await check('Env docs khớp readers và template Firebase cho SDK đã triển khai',async()=>{
  const documented=await text('docs/team/ENV_SETUP.md');
  for(const p of ['apps/server/src/config.ts','apps/mobile/src/api.ts','apps/mobile/app.config.ts'])for(const m of (await text(p)).matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g))assert.ok(documented.includes(m[1]),m[1]);
- for(const p of ['apps/server/.env.firebase.example','apps/mobile/.env.firebase.example'])assert.ok((await text(p)).includes('PLANNED ONLY'),p);
+ assert.ok((await text('apps/server/.env.firebase.example')).includes('FIRESTORE_DOMAINS=catalogue,core'));
+ assert.ok((await text('apps/mobile/.env.firebase.example')).includes('EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL'));
+ assert.ok((await text('apps/mobile/src/api/client/firebaseSession.ts')).includes('initializeAuth'));
  const cfg=JSON.parse(await text('docs/team/examples/firebase.json.example'));assert.equal(cfg.emulators.ui.port,4401);assert.equal(cfg.emulators.auth.port,9099);assert.equal(cfg.emulators.firestore.port,8080);
 });
 await check('Ignore bảo vệ credentials nhưng cho phép commit templates',async()=>{

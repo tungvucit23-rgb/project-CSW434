@@ -27,6 +27,8 @@ test("dry run: no problems, one document per source row, nothing written", async
   assert.deepEqual(r.problems, []);
   assert.equal(r.verification, undefined, "a dry run never touches Firestore");
   const d = r.documents;
+  assert.equal(d["groups/*/placeRatings"], 1);
+  assert.equal(d["groups/*/placeRatings/*/votes"], 2);
   assert.equal(d.users, r.source.users);
   assert.equal(d.plans, r.source.plans);
   assert.equal(d["plans/*/votes"], r.source.plan_ballots, "every ballot, including unanswered ones");

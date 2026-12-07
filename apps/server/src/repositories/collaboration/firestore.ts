@@ -60,7 +60,7 @@ const commentDto = (id: string, c: DocumentData, user: { name: string; avatarCol
   createdAt: toIso(c.createdAt)!,
   editedAt: toIso(c.editedAt),
 });
-async function commentsDto(docs: FirebaseFirestore.DocumentSnapshot[]) {
+export async function commentsDto(docs: FirebaseFirestore.DocumentSnapshot[]) {
   const users = await usersByIds(docs.map((d) => d.get("userId")));
   return docs.map((d) => commentDto(d.id, d.data()!, users.get(d.get("userId"))));
 }
@@ -74,11 +74,6 @@ export const notificationDto = (id: string, n: DocumentData): NotificationDto =>
   createdAt: toIso(n.createdAt)!,
   planId: n.planId ?? null,
 });
-/** Plans arrive in stage 8; until then a plan target is checked by document and group only. */
-async function placeInGroupPlans(gid: string, placeId: string) {
-  const plans = (await col("plans").where("groupId", "==", gid).get()).docs;
-  return plans.some((p) => (p.get("items") as any[] | undefined)?.some((i) => i?.placeId === placeId));
-}
 async function subject(target: CommentTarget) {
   if (target.placeId) return `về ${(await placeRef(target.placeId).get()).get("name") ?? "một địa điểm"}`;
   const plan = await col("plans").doc(target.planId!).get();
@@ -149,11 +144,7 @@ export const firestoreCollaboration: CollaborationRepository = {
     assert(Number(!!target.placeId) + Number(!!target.planId) === 1, 400, "Bình luận phải gắn với đúng một địa điểm hoặc phương án.");
     if (target.placeId) {
       const place = await placeRef(target.placeId).get();
-      const inGroup =
-        place.exists &&
-        place.get("cityId") === group.cityId &&
-        ((await wishRef(gid, target.placeId).get()).exists || (await placeInGroupPlans(gid, target.placeId)));
-      assert(inGroup, 404, "Địa điểm chưa thuộc danh sách hoặc lịch của nhóm.");
+      assert(place.exists && place.get("cityId") === group.cityId, 404, "Địa điểm không thuộc thành phố của nhóm.");
     }
     if (target.planId) {
       const plan = await col("plans").doc(target.planId).get();
@@ -233,15 +224,19 @@ export const firestoreCollaboration: CollaborationRepository = {
   },
 
   async listNotifications(uid, request = {}) {
-    return page(col(`users/${uid}/notifications`), "createdAt", true, request, PAGE.notifications, async (docs) =>
-      docs.map((d) => notificationDto(d.id, d.data())),
-    );
+    return page(col(`users/${uid}/notifications`), "createdAt", true, request, PAGE.notifications, async docs => {
+      const ids = [...new Set(docs.map(d=>d.get('groupId')).filter(Boolean))];
+      const members = ids.length ? await firestore().getAll(...ids.map(gid=>col('groups/'+gid+'/members').doc(uid))) : [];
+      const active=new Set(ids.filter((_,i)=>members[i].get('status')==='ACTIVE'));
+      return docs.filter(d=>!d.get('groupId') || active.has(d.get('groupId'))).map(d=>notificationDto(d.id,d.data()));
+    });
   },
 
   async markNotificationRead(uid, nid) {
     return firestore().runTransaction(async (tx) => {
       const n = await tx.get(notifRef(uid, nid));
       if (!n.exists) throw new HttpError(404, "Không tìm thấy thông báo.");
+      if (n.get('groupId')) await activeMember(tx,n.get('groupId'),uid,false);
       if (n.get("readAt")) return notificationDto(n.id, n.data()!); // idempotent
       const readAt = Timestamp.now();
       tx.update(n.ref, { readAt });

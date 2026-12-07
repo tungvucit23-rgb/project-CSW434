@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Timestamp } from "firebase-admin/firestore";
 import { firestore } from "../firebase/admin.js";
 import { emitGroup, emitUser } from "../events.js";
+import { deliverPush } from '../push.js';
 import { col } from "../repositories/firestore/common.js";
 
 /**
@@ -41,7 +42,13 @@ export async function publishOutboxOnce(emitter: Emitter = socketEmitter, owner:
     try {
       // The app routes every realtime event by payload.groupId (ApiDataAdapter), as with SQL emits.
       const payload = { ...(claimed.payload ?? {}), entityId: claimed.entityId ?? null, groupId: claimed.groupId ?? null };
-      if (claimed.userId) emitter.user(claimed.userId, claimed.eventName, payload);
+      if (claimed.userId) {
+        const allowed = !claimed.groupId || (await col('groups/'+claimed.groupId+'/members').doc(claimed.userId).get()).get('status')==='ACTIVE';
+        if (allowed) {
+          emitter.user(claimed.userId, claimed.eventName, payload);
+          if (claimed.eventName==='notification:created') await deliverPush(claimed.userId,claimed.entityId ?? candidate.id);
+        }
+      }
       else if (claimed.groupId) emitter.group(claimed.groupId, claimed.eventName, payload);
       await candidate.ref.update({ status: "DONE", leaseOwner: null, leaseUntil: null, updatedAt: Timestamp.now() });
       result.published++;

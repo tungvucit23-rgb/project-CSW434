@@ -1,3 +1,4 @@
+import { firestorePlaceActivity, firestoreFeedback, saveFirestoreRating } from '../repositories/collaboration/place-feedback.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { membership } from '../auth.js';
@@ -8,14 +9,10 @@ import { usesFirestoreCore } from '../repositories/index.js';
 import { assert, route } from '../utils.js';
 
 export const placeFeedbackRoutes = Router();
-async function feedbackGroup(groupId: string, userId: string) {
-  const group = await membership(groupId, userId);
-  assert(!usesFirestoreCore(), 501, 'Đánh giá địa điểm hiện chỉ hỗ trợ nhóm lưu trên SQL.', 'PLACE_FEEDBACK_UNAVAILABLE');
-  return group;
-}
 placeFeedbackRoutes.get('/groups/:id/place-activity', route(async (req, res) => {
   const groupId = String(req.params.id);
-  const group = await feedbackGroup(groupId, req.userId);
+  const group = await membership(groupId, req.userId);
+  if (usesFirestoreCore()) return res.json(await firestorePlaceActivity(groupId, group.city_id));
   const rows = (await db.query(`WITH ratings AS (
     SELECT place_id,AVG(stars)::float8 AS average,COUNT(*)::int AS count FROM place_ratings WHERE group_id=$1 GROUP BY place_id
   ), discussion AS (
@@ -26,14 +23,15 @@ placeFeedbackRoutes.get('/groups/:id/place-activity', route(async (req, res) => 
   res.json({ groupId, places: rows.map((row: any) => ({ placeId: row.place_id, ratingAverage: row.average == null ? null : Math.round(Number(row.average) * 10) / 10, ratingCount: Number(row.rating_count), commentCount: Number(row.comment_count) })) });
 }));
 async function requireGroupPlace(groupId: string, placeId: string, userId: string) {
-  const group = await feedbackGroup(groupId, userId);
+  const group = await membership(groupId, userId);
   assert(await one('SELECT id FROM places WHERE id=$1 AND city_id=$2', [placeId, group.city_id]), 404, 'Địa điểm không thuộc thành phố của nhóm.');
 }
 
 placeFeedbackRoutes.get('/groups/:id/places/:placeId/feedback', route(async (req, res) => {
   const groupId = String(req.params.id), placeId = String(req.params.placeId);
-  await requireGroupPlace(groupId, placeId, req.userId);
   const { cursor } = z.object({ cursor: z.string().max(200).optional() }).parse(req.query);
+  if (usesFirestoreCore()) return res.json(await firestoreFeedback(groupId, placeId, req.userId, cursor));
+  await requireGroupPlace(groupId, placeId, req.userId);
   let before: { time: string; id: string } | null = null;
   if (cursor) {
     const parts = cursor.split('|');
@@ -49,6 +47,10 @@ placeFeedbackRoutes.get('/groups/:id/places/:placeId/feedback', route(async (req
 placeFeedbackRoutes.put('/groups/:id/places/:placeId/rating', route(async (req, res) => {
   const groupId = String(req.params.id), placeId = String(req.params.placeId);
   const { rating } = z.object({ rating: z.number().int().min(1).max(5) }).strict().parse(req.body);
+  if (usesFirestoreCore()) {
+    await saveFirestoreRating(groupId, placeId, req.userId, rating);
+    return res.json({ ok: true, rating });
+  }
   await requireGroupPlace(groupId, placeId, req.userId);
   await db.query(`INSERT INTO place_ratings(group_id,place_id,user_id,stars) VALUES($1,$2,$3,$4) ON CONFLICT(group_id,place_id,user_id) DO UPDATE SET stars=EXCLUDED.stars,updated_at=now()`, [groupId, placeId, req.userId, rating]);
   emitGroup(groupId, 'place:feedback', { placeId });

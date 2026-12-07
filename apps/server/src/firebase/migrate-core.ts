@@ -46,8 +46,8 @@ const prefsOf = (p: any) => ({
 
 const TABLES = [
   "users", "cities", "places", "groups", "group_members", "wishlist_items", "llm_runs", "plans", "plan_items", "plan_ballots",
-  "comments", "weather_snapshots", "weather_checks", "weather_check_sources", "rain_reports", "forecast_verifications",
-  "alerts", "notifications", "activity_logs", "provider_request_log",
+  "place_ratings", "comments", "weather_snapshots", "weather_checks", "weather_check_sources", "rain_reports", "forecast_verifications",
+  "alerts", "notifications", "activity_logs", "provider_request_log", "personal_itineraries", "group_invitations",
 ] as const;
 
 export async function migrateCore(db: Queryable, fs: Firestore, options: { dryRun: boolean }): Promise<MigrationReport> {
@@ -73,7 +73,9 @@ export async function migrateCore(db: Queryable, fs: Firestore, options: { dryRu
   }
   for (const g of rows.groups) {
     const leaders = rows.group_members.filter((m) => m.group_id === g.id && m.role === "LEADER" && m.status === "ACTIVE");
-    if (leaders.length !== 1) problem(`groups ${g.id}: ${leaders.length} active leaders (need exactly 1)`);
+    if (g.dissolved_at) {
+      if (rows.group_members.some(m=>m.group_id===g.id && m.status==='ACTIVE')) problem('Dissolved group still has active members: '+g.id);
+    } else if (leaders.length !== 1) problem(`groups ${g.id}: ${leaders.length} active leaders (need exactly 1)`);
     if (g.current_plan_id && planGroup.get(g.current_plan_id) !== g.id) problem(`groups ${g.id}: current plan ${g.current_plan_id} missing or in another group`);
   }
   for (const w of rows.wishlist_items) if (!places.has(w.place_id) || !groups.has(w.group_id)) problem(`wishlist_items ${w.id}: place or group missing`);
@@ -105,15 +107,42 @@ export async function migrateCore(db: Queryable, fs: Firestore, options: { dryRu
       name: g.name, cityId: g.city_id, tripDate: dateOnly(g.trip_date), startHour: g.start_hour, endHour: g.end_hour,
       budgetPerPersonVnd: g.budget_per_person_vnd, inviteCode: g.invite_code, inviteExpiresAt: ts(g.invite_expires_at),
       currentPlanId: g.current_plan_id ?? null, mode: g.mode, revision: g.revision, leaderId: leader?.user_id ?? null,
-      memberCount: active.length, membershipRevision: 1, preferencesRevision: 0,
+      dissolvedAt:ts(g.dissolved_at), memberCount: active.length, membershipRevision: 1, preferencesRevision: 0,
       nextPlanVersion: (versions.length ? Math.max(...versions) : 0) + 1, createdAt: ts(g.created_at), updatedAt: ts(g.updated_at),
     });
-    put(`uniqueKeys/${uniqueKeyId("INVITE", g.invite_code)}`, { kind: "INVITE", targetPath: `groups/${g.id}`, groupId: g.id, expiresAt: ts(g.invite_expires_at), createdAt: ts(g.created_at) });
+    if (!g.dissolved_at) put(`uniqueKeys/${uniqueKeyId("INVITE", g.invite_code)}`, { kind: "INVITE", targetPath: `groups/${g.id}`, groupId: g.id, expiresAt: ts(g.invite_expires_at), createdAt: ts(g.created_at) });
     for (const m of members) {
       put(`groups/${g.id}/members/${m.user_id}`, { groupId: g.id, userId: m.user_id, role: m.role, status: m.status, joinedAt: ts(m.joined_at), updatedAt: ts(m.joined_at) });
       put(`groups/${g.id}/preferences/${m.user_id}`, { userId: m.user_id, ...prefsOf(m.preferences), updatedAt: ts(m.joined_at) });
     }
   }
+  for (const p of rows.personal_itineraries) {
+    if (!users.has(p.owner_id) || p.document?.id!==p.id || p.document?.revision!==p.revision) problem('Invalid personal itinerary owner or revision: '+p.id);
+    else put('users/'+p.owner_id+'/personalItineraries/'+p.id,plain(p.document));
+  }
+  for (const i of rows.group_invitations) {
+    const group=rows.groups.find(g=>g.id===i.group_id);
+    if (!group || group.dissolved_at || !users.has(i.user_id)) problem('Invalid invitation: '+i.group_id+'/'+i.user_id);
+    else put('groups/'+i.group_id+'/invitations/'+i.user_id,{groupId:i.group_id,userId:i.user_id,groupName:group.name});
+  }
+  const ratingTotals = new Map<string, { cityId: string; sum: number; count: number }>();
+  const placeCities = new Map(rows.places.map(place => [place.id, place.city_id]));
+  for (const rating of rows.place_ratings) {
+    const cityId = placeCities.get(rating.place_id);
+    const stars = Number(rating.stars);
+    if (!groups.has(rating.group_id) || !users.has(rating.user_id) || !cityId || !Number.isInteger(stars) || stars < 1 || stars > 5) {
+      problem("place_ratings: invalid reference or score");
+      continue;
+    }
+    const path = `groups/${rating.group_id}/placeRatings/${rating.place_id}`;
+    const total = ratingTotals.get(path) ?? { cityId, sum: 0, count: 0 };
+    total.sum += stars;
+    total.count++;
+    ratingTotals.set(path, total);
+    put(`${path}/votes/${rating.user_id}`, { stars, updatedAt: ts(rating.updated_at) });
+  }
+  for (const [path, total] of ratingTotals) put(path, total);
+
   for (const w of rows.wishlist_items) {
     put(`groups/${w.group_id}/wishlist/${w.place_id}`, { placeId: w.place_id, addedBy: w.added_by, note: w.note ?? "", createdAt: ts(w.created_at) });
     report.manifest.wishlist[w.id] = `groups/${w.group_id}/wishlist/${w.place_id}`;
@@ -192,7 +221,7 @@ export async function migrateCore(db: Queryable, fs: Firestore, options: { dryRu
     put(`providerRequestLog/${docId}`, { provider: q.provider, requestedAt: ts(at), expiresAt: Timestamp.fromMillis(new Date(at).getTime() + 32 * 86400_000) });
   }
   for (const path of docs.keys()) {
-    const top = path.split("/").length > 2 ? `${path.split("/")[0]}/*/${path.split("/")[2]}` : path.split("/")[0];
+    const top = path.split("/").slice(0, -1).map((part, i) => i % 2 ? "*" : part).join("/");
     report.documents[top] = (report.documents[top] ?? 0) + 1;
   }
   if (options.dryRun || report.problems.length) return report;

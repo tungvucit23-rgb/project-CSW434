@@ -28,6 +28,7 @@ if (-not (Test-Path -LiteralPath 'app/debug.keystore')) {
   keytool -genkeypair -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
 }
 $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+$env:EXPO_PUBLIC_APP_ENV='preview'
 $env:EXPO_PUBLIC_DATA_SOURCE='mock'
 $env:NODE_ENV='production'
 .\gradlew.bat :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 --console=plain

@@ -81,6 +81,18 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def productionRelease = System.getenv('EXPO_PUBLIC_APP_ENV') == 'production'
+if (productionRelease) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.firebase-perf'
+    def configFile = file('google-services.json')
+    if (!configFile.exists()) throw new GradleException('Supply the Android client google-services.json for vn.dichung.travel.')
+    def firebaseConfig = new groovy.json.JsonSlurper().parse(configFile)
+    if (firebaseConfig.project_info.project_id != System.getenv('EXPO_PUBLIC_FIREBASE_PROJECT_ID'))
+        throw new GradleException('Android Firebase project must match the JavaScript Auth project.')
+}
+def allowPreviewHttp = !productionRelease && System.getenv('ALLOW_HTTP_DEMO') == 'true'
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -89,6 +101,7 @@ android {
 
     namespace 'vn.dichung.travel'
     defaultConfig {
+        manifestPlaceholders = [allowCleartext: allowPreviewHttp.toString()]
         applicationId 'vn.dichung.travel'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
@@ -98,6 +111,14 @@ android {
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
     signingConfigs {
+        if (productionRelease && System.getenv('DICHUNG_KEYSTORE')) {
+            distribution {
+                storeFile file(System.getenv('DICHUNG_KEYSTORE'))
+                storePassword System.getenv('DICHUNG_STORE_PASSWORD')
+                keyAlias System.getenv('DICHUNG_KEY_ALIAS')
+                keyPassword System.getenv('DICHUNG_KEY_PASSWORD')
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -110,9 +131,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig productionRelease ? signingConfigs.findByName('distribution') : signingConfigs.debug
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
@@ -153,6 +172,10 @@ android {
 }
 
 dependencies {
+    if (productionRelease) {
+        implementation platform('com.google.firebase:firebase-bom:35.2.0')
+        implementation 'com.google.firebase:firebase-perf'
+    }
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
@@ -179,4 +202,15 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+}
+
+def checkReleaseEnvironment = tasks.register('checkReleaseEnvironment', Exec) {
+    commandLine 'node', file('../../scripts/release-config.cjs').absolutePath
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn(checkReleaseEnvironment) }
+
+// Expo inlines public variables into JS. A cached preview bundle cannot serve a production build.
+tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
+    inputs.property('expoPublicEnvironment', System.getenv().findAll { key, value -> key.startsWith('EXPO_PUBLIC_') })
+    inputs.files(fileTree('../../') { include '.env', '.env.*' })
 }

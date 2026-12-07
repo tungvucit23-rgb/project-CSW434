@@ -52,28 +52,4 @@ Socket: sự kiện `place:feedback {groupId,placeId}` chỉ gửi vào room `gr
 - `apps/server/migrations/002_place_feedback.sql`: bảng `place_ratings` có khóa chính `(group_id,place_id,user_id)`, CHECK 1–5 và index bình luận theo nhóm/địa điểm. `db.migrate()` đọc thêm migration này; không xóa bảng/dữ liệu cũ.
 - `apps/server/src/app.ts` gắn router sau auth. Điều kiện địa điểm cùng thành phố áp dụng trong `apps/server/src/repositories/collaboration/sql.ts`.
 
-Backend/Database khi port Firestore cần giữ đúng DTO trên, dữ liệu và quyền theo `groupId`, cập nhật rating theo UID từ token để không tạo phiếu trùng, kiểm quyền phía API/Admin và Rules tương ứng. Không lưu dữ liệu đánh giá vào collection công khai toàn ứng dụng. Firebase vẫn chưa được triển khai bởi thay đổi này.
-
-Sau khi ghép backend tháng 12, manifest cục bộ có **44 operation** (41 trên nhánh backend + 3 cho đánh giá địa điểm). Ba API đánh giá dùng SQL trong bản đang phát triển. Với `FIRESTORE_DOMAINS=catalogue,core`, thành viên nhóm nhận `501 PLACE_FEEDBACK_UNAVAILABLE` cho ba API này. Router bình luận Firestore hiện dùng các điều kiện của wishlist/lịch trình.
-
-## Hội thoại và địa điểm nổi bật
-
-Bình luận hiển thị như hội thoại: lời của mình ở bên phải, thành viên khác ở bên trái, kèm tên/thời gian và quyền sửa/xóa như trước. Tin cũ ở trên, tin mới ở dưới; có nút tải thêm tin cũ và vùng cuộn riêng. Nội dung vẫn chỉ trong nhóm hiện tại.
-
-Endpoint `place-activity` tổng hợp dữ liệu của **một nhóm** trong một truy vấn, không tải từng hội thoại để tính thống kê. Chỉ đếm bình luận địa điểm chưa xóa; bình luận phương án không tính vào địa điểm. Kiểm membership trước khi đọc, không trả nội dung hoặc danh tính người bình luận trong thống kê.
-
-Frontend kết hợp điểm sao, số người đánh giá và số bình luận để tăng mức độ nổi bật; số bình luận tăng theo hàm log và có giới hạn. Marker từ 36 đến 56 px. Tối đa ba điểm nổi bật nhất có nhãn tên và được tách khỏi cụm để dễ thấy; các điểm còn lại vẫn hiện đầy đủ khi phóng to. Danh sách bản đồ sắp xếp theo mức độ nổi bật, dùng chữ lớn hơn cho điểm nổi bật, và hiện sao/số bình luận. Thay đổi chỉ điều khiển cách hiển thị.
-
-Khi có event đánh giá/bình luận hoặc reconnect, frontend đọc lại thống kê. Cache và request tách theo tài khoản, nguồn dữ liệu và nhóm; đổi nhóm không dùng số liệu nhóm cũ. Backend Firebase cần bổ sung DTO thống kê theo nhóm này cùng với ba endpoint đánh giá ở trên.
-
-## Kiểm chứng
-
-- Unit/contract frontend: cập nhật cùng phiên, số sao hợp lệ, cô lập nhóm, tác giả, phân trang trùng timestamp.
-- `scripts/smoke.mjs`: hai thành viên qua API thật nhận cùng dữ liệu; người ngoài nhóm bị chặn; sự kiện rating không tới socket người ngoài; cập nhật không tăng số lượt; phân trang không bỏ sót; sửa/xóa đúng quyền.
-- Browser journey: nút Đánh giá trong popup, hai thành viên chấm sao, bình luận/sửa/xóa, các luồng planner cũ.
-
-APK API Mode dành cho emulator dùng `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000`; cần backend chạy. Thiết bị thật cần địa chỉ LAN/HTTPS truy cập được.
-
-Đã kiểm chứng trên Pixel 9 Android 15 / 4 KB: chọn marker Hồ Xuân Hương → Đánh giá → gửi 5 sao và bình luận qua API local. Client thành viên độc lập đọc được bình luận, gửi 3 sao; Pixel 9 tự nhận cập nhật **4/5, 2 lượt đánh giá** qua Socket.io. Đã sửa bảng đánh giá để giữ đủ chiều rộng và cuộn được trên Android. Bằng chứng local: `artifacts/pixel9/feedback-cross-client.json`, `feedback-fixed.png`, `feedback-final.png`.
-
-Kết quả cập nhật hội thoại/độ nổi bật: TypeScript đạt; 77 tests frontend, 17 kiểm tra tích hợp và 18 kiểm tra hành trình web đạt. Bộ 35 tests backend đã đạt ở lần bổ sung đánh giá. Trên Pixel 9 đã thấy hai phía hội thoại và marker địa điểm được đánh giá cao lớn hơn, kèm nhãn tên. Ảnh local: `artifacts/pixel9/chat-final.png`, `artifacts/pixel9/popular-map-final.png`. APK mới: `artifacts/di-chung-chat-popularity-pixel9-x86_64.apk`. Firebase/cloud và điện thoại ARM64 chưa được kiểm chứng cho phần bổ sung này.
+Ba API tương tác địa điểm có cùng hợp đồng trên SQL và Firestore. Mỗi nhóm lưu tổng số sao và số người chấm ở `groups/{gid}/placeRatings/{pid}`, mỗi thành viên có một `votes/{uid}`. Transaction ghi phiếu, tổng và outbox cùng lúc. Bình luận cũ đọc từ collection comments. Migrate-core chuyển cả đánh giá cũ và tổng theo từng nhóm. Chạy dry-run và đối chiếu readback trên staging trước cutover.

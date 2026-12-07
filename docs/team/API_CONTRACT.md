@@ -44,11 +44,11 @@ Mọi method adapter thực tế là request<T>(path,token,method,body), không 
 | members — Những người đồng hành | request<T>; subscribeData khi có group event | GET /groups/:id | groups/membership | groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys |
 | invite — Rủ nhau đi thôi | request<T>; subscribeData khi có group event | GET /groups/:id | groups/membership | groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys |
 | discover — Đi đâu cũng có điều hay | request<T>; subscribeData khi có group event | GET /cities; GET /places; POST /groups/:id/wishlist | catalogue/cities; catalogue/places; collaboration/wishlist | cities/{cityId}; places/{placeId}; groups/{gid}/wishlist/{placeId}; places |
-| map — Khám phá trên bản đồ | request<T>; subscribeData khi có group event | GET /groups/:id/place-activity; GET /groups/:id/places/:placeId/feedback; PUT /groups/:id/places/:placeId/rating; GET /cities; GET /places; GET /places/:id; GET /groups/:id/wishlist; POST /groups/:id/wishlist; POST /ai/recommendations; GET /groups/:id/weather; GET /radar | collaboration/place feedback; catalogue/cities; catalogue/places; collaboration/wishlist; ai/discovery + facts; weather/checks + workers; weather/radar | SQL: place_ratings, comments, places (Firestore: 501); cities/{cityId}; places/{placeId}; groups/{gid}/wishlist/{placeId}; places; places; groups/preferences; weatherSnapshots; aiExecutions; weatherSnapshots; weatherChecks; groups/alerts; plans; outbox; Provider metadata/cache; không có fake radar collection |
+| map — Khám phá trên bản đồ | request<T>; subscribeData khi có group event | GET /groups/:id/place-activity; GET /groups/:id/places/:placeId/feedback; PUT /groups/:id/places/:placeId/rating; GET /cities; GET /places; GET /places/:id; GET /groups/:id/wishlist; POST /groups/:id/wishlist; POST /ai/recommendations; GET /groups/:id/weather; GET /radar | collaboration/place feedback; catalogue/cities; catalogue/places; collaboration/wishlist; ai/discovery + facts; weather/checks + workers; weather/radar | placeRatings/votes, comments, places; cities/{cityId}; places/{placeId}; groups/{gid}/wishlist/{placeId}; places; places; groups/preferences; weatherSnapshots; aiExecutions; weatherSnapshots; weatherChecks; groups/alerts; plans; outbox; Provider metadata/cache; không có fake radar collection |
 | recommendations — Gợi ý chuyến đi phù hợp | request<T>; subscribeData khi có group event | GET /cities; GET /places; POST /groups/:id/wishlist; POST /ai/recommendations | catalogue/cities; catalogue/places; collaboration/wishlist; ai/discovery + facts | cities/{cityId}; places/{placeId}; groups/{gid}/wishlist/{placeId}; places; places; groups/preferences; weatherSnapshots; aiExecutions |
 | itineraryMap — Lịch trình trên bản đồ | request<T>; subscribeData khi có group event | POST /groups/:id/plans/generate; GET /plans/:id; GET /groups/:id/weather | ai/planner + plans; plans/read; weather/checks + workers | plans; votes; aiExecutions; groups; weatherSnapshots; plans/{pid}; votes; places; weatherSnapshots; weatherChecks; groups/alerts; plans; outbox |
 | filters — Tìm điểm đến phù hợp | request<T>; subscribeData khi có group event | GET /places | catalogue/places | places/{placeId} |
-| placeDetail — Một điểm dừng đáng nhớ | request<T>; subscribeData khi có group event | GET /groups/:id/places/:placeId/feedback; PUT /groups/:id/places/:placeId/rating; GET /places/:id; POST /groups/:id/wishlist; GET /groups/:id/comments; POST /groups/:id/comments; PATCH /comments/:id; DELETE /comments/:id | collaboration/place feedback; catalogue/places; collaboration/wishlist; collaboration/comments | SQL: place_ratings, comments, places (Firestore: 501); places/{placeId}; groups/{gid}/wishlist/{placeId}; places; comments; groups/members; wishlist/plans; comments/{cid}; groups/members |
+| placeDetail — Một điểm dừng đáng nhớ | request<T>; subscribeData khi có group event | GET /groups/:id/places/:placeId/feedback; PUT /groups/:id/places/:placeId/rating; GET /places/:id; POST /groups/:id/wishlist; GET /groups/:id/comments; POST /groups/:id/comments; PATCH /comments/:id; DELETE /comments/:id | collaboration/place feedback; catalogue/places; collaboration/wishlist; collaboration/comments | placeRatings/votes, comments, places; places/{placeId}; groups/{gid}/wishlist/{placeId}; places; comments; groups/members; wishlist/plans; comments/{cid}; groups/members |
 | wishlist — Danh sách muốn đi | request<T>; subscribeData khi có group event | GET /groups/:id; GET /groups/:id/wishlist; PATCH /groups/:id/wishlist/:placeId; DELETE /groups/:id/wishlist/:placeId | groups/membership; collaboration/wishlist | groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys; groups/{gid}/wishlist/{placeId}; places |
 | timeline — Lịch trình chung | request<T>; subscribeData khi có group event | GET /groups/:id | groups/membership | groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys |
 | planItem — Chi tiết điểm dừng | request<T>; subscribeData khi có group event | GET /groups/:id | groups/membership | groups/{gid}; groups/{gid}/members/{uid}; preferences; uniqueKeys |
@@ -79,10 +79,10 @@ Unknown protected paths có thể bị JWT middleware trả 401 trước khi t�
 ### GET /groups/:id/place-activity
 
 - **Mục đích / route:** map.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/place-feedback.ts:16](../../apps/server/src/routes/place-feedback.ts#L16); target cần port collaboration/place feedback.
+- **Status hiện tại:** Verified on SQL and Firestore. Có handler [routes/place-feedback.ts:12](../../apps/server/src/routes/place-feedback.ts#L12); SQL và Firestore dùng cùng DTO.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot.
 - **Adapter:** request<GroupPlaceActivity>(path,token,'GET',body).
-- **Module → Firestore:** collaboration/place feedback → SQL: place_ratings, comments, places (Firestore: 501).
+- **Module → Firestore:** collaboration/place feedback → placeRatings/votes, comments, places.
 - **Request params/query:** /groups/:id/place-activity; :id/:placeId là ID được kiểm quyền; không nhận userId/role để tin làm authority.
 - **Request type:** `path group id`.
 - **Response:** `GroupPlaceActivity` (interfaces bên dưới); HTTP 200 cho thao tác thành công hiện tại, xem handler nếu là operation mới.
@@ -91,7 +91,7 @@ Unknown protected paths có thể bị JWT middleware trả 401 trước khi t�
 - **View/target cần subscribe hoặc invalidate:** place:feedback, comment:created, comment:updated, comment:deleted
 - **Mock fixture:** group-scoped rating and place comment aggregates.
 
-**HTTP lỗi theo source operation này:** 401, 404, 429, 500, 501. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
+**HTTP lỗi theo source operation này:** 401, 404, 429, 500. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
 
 **Chức năng:** Tổng hợp lượt đánh giá và bình luận theo địa điểm trong nhóm.
 
@@ -109,10 +109,10 @@ Response shape minh họa (fixture):
 ### GET /groups/:id/places/:placeId/feedback
 
 - **Mục đích / route:** map, placeDetail.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/place-feedback.ts:33](../../apps/server/src/routes/place-feedback.ts#L33); target cần port collaboration/place feedback.
+- **Status hiện tại:** Verified on SQL and Firestore. Có handler [routes/place-feedback.ts:30](../../apps/server/src/routes/place-feedback.ts#L30); SQL và Firestore dùng cùng DTO.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot.
 - **Adapter:** request<PlaceFeedback>(path,token,'GET',body).
-- **Module → Firestore:** collaboration/place feedback → SQL: place_ratings, comments, places (Firestore: 501).
+- **Module → Firestore:** collaboration/place feedback → placeRatings/votes, comments, places.
 - **Request params/query:** /groups/:id/places/:placeId/feedback; :id/:placeId là ID được kiểm quyền; không nhận userId/role để tin làm authority.
 - **Request type:** `path group id and placeId; optional cursor`.
 - **Response:** `PlaceFeedback` (interfaces bên dưới); HTTP 200 cho thao tác thành công hiện tại, xem handler nếu là operation mới.
@@ -121,7 +121,7 @@ Response shape minh họa (fixture):
 - **View/target cần subscribe hoặc invalidate:** place:feedback, comment:created, comment:updated, comment:deleted
 - **Mock fixture:** state.comments / state.placeRatings scoped by group/place.
 
-**HTTP lỗi theo source operation này:** 400, 401, 404, 429, 500, 501. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
+**HTTP lỗi theo source operation này:** 400, 401, 404, 429, 500. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
 
 **Chức năng:** Đọc điểm đánh giá và bình luận theo trang.
 
@@ -146,10 +146,10 @@ Response shape minh họa (fixture):
 ### PUT /groups/:id/places/:placeId/rating
 
 - **Mục đích / route:** map, placeDetail.
-- **Status hiện tại:** Existing but requires migration. Có handler [routes/place-feedback.ts:49](../../apps/server/src/routes/place-feedback.ts#L49); target cần port collaboration/place feedback.
+- **Status hiện tại:** Verified on SQL and Firestore. Có handler [routes/place-feedback.ts:47](../../apps/server/src/routes/place-feedback.ts#L47); SQL và Firestore dùng cùng DTO.
 - **Auth/authorization:** UID hợp lệ + ACTIVE membership; votes còn cần ballot snapshot.
 - **Adapter:** request<{ok:true;rating:number}>(path,token,'PUT',body).
-- **Module → Firestore:** collaboration/place feedback → SQL: place_ratings, comments, places (Firestore: 501).
+- **Module → Firestore:** collaboration/place feedback → placeRatings/votes, comments, places.
 - **Request params/query:** /groups/:id/places/:placeId/rating; :id/:placeId là ID được kiểm quyền; không nhận userId/role để tin làm authority.
 - **Request type:** `{rating:integer 1..5}`.
 - **Response:** `{ok:true;rating:number}` (interfaces bên dưới); HTTP 200 cho thao tác thành công hiện tại, xem handler nếu là operation mới.
@@ -158,7 +158,7 @@ Response shape minh họa (fixture):
 - **View/target cần subscribe hoặc invalidate:** place:feedback Danh sách từ frontend/mock có thể rộng hơn producer SQL; phần bổ sung là target cần implementation, xem C22.
 - **Mock fixture:** one rating per group/place/user.
 
-**HTTP lỗi theo source operation này:** 400, 401, 404, 429, 500, 501. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
+**HTTP lỗi theo source operation này:** 400, 401, 404, 429, 500. Error code cụ thể xem nhánh service và quy ước chung; không hứa mọi message có code.
 
 **Chức năng:** Lưu điểm đánh giá của thành viên cho địa điểm.
 
@@ -3000,3 +3000,301 @@ Handshake auth:{token}; group:join {groupId} → ACK {ok:boolean,error?:string};
 ## Phạm vi xác minh
 
 Các endpoint migration chưa chạy Firebase. LIVE OpenAI/weather và radar provider không được coi đã xác minh chỉ vì có fixture. Bằng chứng test thực, missing integrations và hạn chế nằm trong [VERIFICATION](VERIFICATION.md), [CONTRACT_CLARIFICATIONS](CONTRACT_CLARIFICATIONS.md).
+
+## Sprint release ngày 07/12/2026
+
+Các endpoint sau bổ sung manifest cũ gồm 44 operations. Tất cả yêu cầu Bearer token và trả JSON domain trực tiếp, ngoại trừ DELETE lịch và PUT/DELETE device trả 204.
+
+| Method | Path | Body và response |
+|---|---|---|
+| GET | /personal-itineraries | Array lịch của chính người gọi |
+| POST | /personal-itineraries | name, cityId, tripDate, startMinute, budgetVnd, items |
+| POST | /personal-itineraries/generate | Cùng input, tự tạo lịch và lưu database, trả engine MANUAL/RULE_BASED/LLM theo kết quả |
+| GET | /personal-itineraries/:id | Lịch theo ownership |
+| PUT | /personal-itineraries/:id | Cùng input và expectedRevision |
+| DELETE | /personal-itineraries/:id | expectedRevision |
+| GET | /invitations | groupId, groupName của lời mời tới caller |
+| GET | /groups/:id/invitations | Leader đọc userId/email người đang chờ |
+| POST | /groups/:id/membership | action invite với email, revoke/remove/transfer với userId, accept/decline/leave/dissolve |
+| PUT | /devices/push | token FCM Android, bind với caller |
+| DELETE | /devices/push | token của thiết bị đăng xuất |
+
+Mỗi item cá nhân gồm placeId, durationMin, earliestMinute tùy chọn. Server dựng timeline, totalMinutes, totalTravelMin, knownCostVnd, unknownCosts, overBudget và weather note. Cập nhật phiên bản cũ trả 409 REVISION_CONFLICT. Ownership sai trả 404. Dữ liệu thời tiết thiếu hiển thị UNKNOWN.
+
+Membership dùng transaction. Leader phải chuyển quyền trước khi rời. Thành viên đã rời/bị xóa chỉ trở lại bằng lời mời đích danh. Phòng socket thu hồi khi membership đóng. Phiếu lịch sử và lịch APPROVED được giữ. Events membership:changed và invitation:changed yêu cầu đọc lại REST.
+
+SDK Firebase trên Android quản lý ID token, native persistence dùng SecureStore. /auth/login và /auth/register tương thích tiếp tục trả token/user. Mobile dùng SDK sign-in rồi /auth/me. Web Firebase SDK hiện dùng in-memory persistence nên khôi phục Firebase session sau reload web chưa nghiệm thu.
+
+Push cloud dùng FCM outbox khi NODE_ENV=production. Emulator không có FCM delivery. Payload push chỉ báo có cập nhật, app đọc lại dữ liệu theo quyền. Chưa nghiệm thu permission/token rotation/cold-start với Firebase cloud.
+
+### Snapshot sprint apps/mobile/src/types.ts
+
+```typescript
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  avatarColor: string;
+};
+export type City = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  imageUrl: string;
+};
+export type Place = {
+  id: string;
+  cityId: string;
+  name: string;
+  category: string;
+  environment: "INDOOR" | "OUTDOOR";
+  latitude: number;
+  longitude: number;
+  priceVnd: number;
+  durationMin: number;
+  openHour: number;
+  closeHour: number;
+  imageUrl: string;
+  description: string;
+  dataQuality?: string;
+  geographyVerified?: boolean;
+  sourceUrl?: string;
+  /** Group note on a wishlist entry (only on wishlist responses). */
+  note?: string;
+  visitorInfo?: {
+    entranceFeeVnd: number | null;
+    openingHours: string | null;
+    visitDurationMin: number | null;
+    environmentEstimated: boolean;
+    verifiedAt: string | null;
+  };
+};
+export type Group = {
+  id: string;
+  name: string;
+  cityId: string;
+  cityName: string;
+  tripDate: string;
+  startHour: number;
+  endHour: number;
+  budgetPerPersonVnd: number;
+  inviteCode: string;
+  currentPlanId: string | null;
+  memberCount: number;
+  role: "LEADER" | "MEMBER";
+  mode: "DEMO" | "LIVE";
+  revision: number;
+};
+export type Member = User & { role: "LEADER" | "MEMBER" };
+export type PlanItem = {
+  id: string;
+  placeId: string;
+  place: Place;
+  position: number;
+  startTime: string;
+  endTime: string;
+  travelMin: number;
+  costVnd: number;
+  reason: string;
+  factIds: string[];
+};
+export type Plan = {
+  id: string;
+  groupId: string;
+  tripContext?: { cityId: string; tripDate: string; startHour: number; endHour: number; budgetPerPersonVnd: number };
+  totalDurationMin?: number;
+  totalTravelMin?: number;
+  unknownCostCount?: number;
+  route?: { kind: 'STRAIGHT_LINE'; straightLineKm: number; unmappedPlaceIds: string[]; travelTimePolicy: string };
+  version: number;
+  basePlanId: string | null;
+  kind: "INITIAL" | "RAIN_CHANGE" | "MANUAL_CHANGE";
+  status: "DRAFT" | "VOTING" | "APPROVED" | "REJECTED" | "EXPIRED" | "STALE";
+  engine: "LLM" | "RULE_BASED";
+  demo: boolean;
+  summary: string;
+  items: PlanItem[];
+  totalCostVnd: number;
+  yesVotes: number;
+  noVotes: number;
+  eligibleCount: number;
+  requiredYesVotes: number;
+  myVote: "YES" | "NO" | null;
+  /** Frozen electorate with each voter's choice (null = not voted yet). Backend ≥ feat/backend-design-gaps. */
+  ballots?: { userId: string; name: string; avatarColor: string; choice: "YES" | "NO" | null; votedAt: string | null }[];
+  deadline: string;
+  createdAt: string;
+};
+export type GroupDetail = {
+  group: Group;
+  members: Member[];
+  wishlist: Place[];
+  plans: Plan[];
+  currentPlan: Plan | null;
+};
+export type Comment = {
+  id: string;
+  groupId: string;
+  userId: string;
+  userName: string;
+  avatarColor: string;
+  placeId: string | null;
+  planId: string | null;
+  content: string;
+  createdAt: string;
+  editedAt: string | null;
+};
+export type PlaceComment = Comment & { placeId: string };
+export type PlaceFeedback = {
+  groupId: string;
+  placeId: string;
+  rating: { average: number | null; count: number; mine: number | null };
+  comments: PlaceComment[];
+  nextCursor: string | null;
+};
+export type PlaceActivity = { placeId: string; ratingAverage: number | null; ratingCount: number; commentCount: number };
+export type GroupPlaceActivity = { groupId: string; places: PlaceActivity[] };
+export type ProviderStatus = {
+  provider: string;
+  status: "OK" | "MISSING" | "ERROR" | "STALE";
+  fetchedAt: string | null;
+  message: string;
+};
+export type WeatherSlot = {
+  time: string;
+  rainMmH: number | null;
+  probabilityPct: number | null;
+  temperatureC?: number | null;
+  windKmh?: number | null;
+  /** Upper median of providers; null when no provider reported it. */
+  humidityPct?: number | null;
+  feelsLikeC?: number | null;
+  /** Majority across providers; the app maps it to its own label/icon (e.g. CLOUDY → "Nhiều mây"). */
+  condition?: WeatherCondition | null;
+  level: "NONE" | "LIGHT" | "MODERATE" | "HEAVY" | "UNKNOWN";
+  rainVotes: number;
+  validSources: number;
+  providers: {
+    provider: string;
+    rainMmH: number | null;
+    probabilityPct: number | null;
+    risk: boolean;
+    usable: boolean;
+  }[];
+};
+export type WeatherCondition = "CLEAR" | "PARTLY_CLOUDY" | "CLOUDY" | "FOG" | "DRIZZLE" | "RAIN" | "HEAVY_RAIN" | "THUNDERSTORM" | "SNOW";
+export type WeatherSummary = {
+  demo: boolean;
+  fetchedAt: string;
+  providers: ProviderStatus[];
+  slots: WeatherSlot[];
+  rainWindows: { start: string; end: string; rainVotes: number }[];
+  confidenceText: string;
+};
+export type Alert = {
+  id: string;
+  groupId: string;
+  message: string;
+  demo: boolean;
+  planId: string | null;
+  createdAt: string;
+  status: string;
+};
+export type Notification = {
+  id: string;
+  groupId: string | null;
+  title: string;
+  message: string;
+  type: string;
+  readAt: string | null;
+  createdAt: string;
+  planId: string | null;
+};
+export type Verification = {
+  verified: number;
+  correct: number;
+  incorrect: number;
+  unknown: number;
+  accuracyPct: number | null;
+  note: string;
+};
+export type Activity = {
+  id: string;
+  action: string;
+  message: string;
+  createdAt: string;
+  /** Who did it (current name/colour); null for system entries. Backend ≥ feat/backend-design-gaps. */
+  actor?: { id: string; name: string; avatarColor: string } | null;
+};
+export type RadarData = {
+  host: string;
+  frames: { time: number; path: string }[];
+  maxZoom: number;
+  attribution: string;
+  coverageUrl: string;
+};
+export type RouteName =
+  | "personal"
+  | "login"
+  | "register"
+  | "forgotPassword"
+  | "changePassword"
+  | "groupPreferences"
+  | "alerts"
+  | "notificationDetail"
+  | "home"
+  | "groups"
+  | "createGroup"
+  | "joinGroup"
+  | "dashboard"
+  | "members"
+  | "invite"
+  | "discover"
+  | "map"
+  | "recommendations"
+  | "itineraryMap"
+  | "filters"
+  | "placeDetail"
+  | "wishlist"
+  | "timeline"
+  | "planItem"
+  | "proposal"
+  | "vote"
+  | "history"
+  | "weather"
+  | "hourly"
+  | "providers"
+  | "radar"
+  | "rainReport"
+  | "verification"
+  | "notifications"
+  | "budget"
+  | "activity"
+  | "aiSetup"
+  | "profile"
+  | "editProfile"
+  | "settings"
+  | "help";
+export type Route = { name: RouteName; id?: string };
+export type DiscoveryInput = {
+  cityId: string; tripDate: string; budgetPerPersonVnd: number; categories: string[];
+  environmentPreference: 'ANY' | 'INDOOR' | 'OUTDOOR'; travelStyles: string[];
+  durationHours: number; startHour: number; preferredPlaceIds: string[]; groupId: string | null;
+  mode: 'live' | 'demo'; limit: number;
+};
+export type Recommendation = {
+  placeId: string; rank: number; reason: string; preferenceReasons: string[]; weatherExplanation: string;
+  weather: { status: 'RISK' | 'UNKNOWN' | 'SUITABLE'; explanation: string; adverse: boolean; missing: boolean; temperatureAvailable: boolean; windAvailable: boolean; fetchedAt: string; demo: boolean; slots: { time: string; rainMmH: number | null; probabilityPct: number | null; validSources: number; rainVotes: number; temperatureC: number | null; windKmh: number | null }[] };
+  budgetStatus: 'SOURCE_RECORDED' | 'UNKNOWN'; missingInformation: string[];
+  visit: { startMinute: number; endMinute: number; durationMin: number; travelFromCityMin: number; estimated: boolean };
+  distanceFromCityKm: number; factIds: string[]; facts: Record<string, unknown>; place: Place; alternativePlaceIds: string[];
+};
+export type RecommendationResult = {
+  requestId: string; engine: 'LLM' | 'RULE_BASED'; demo: boolean; model: string | null; fallbackReason: string | null;
+  cityId: string; groupId: string | null; input: DiscoveryInput; recommendations: Recommendation[]; candidateCount: number;
+  groupPreferenceCount: number; weather: WeatherSummary; generatedAt: string; cached: boolean; warnings: string[];
+  weatherAlternatives?: { engine: 'RULE_BASED'; outsideFilters: boolean; recommendations: Recommendation[] };
+};
+
+```

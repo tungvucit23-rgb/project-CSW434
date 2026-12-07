@@ -1,8 +1,11 @@
 import type { ExpoConfig } from "expo/config";
 import { withAndroidManifest } from "expo/config-plugins";
 
-export default ({ config }: { config: ExpoConfig }): ExpoConfig =>
-  withAndroidManifest(
+export default ({ config }: { config: ExpoConfig }): ExpoConfig => {
+  if (process.env.EXPO_PUBLIC_APP_ENV === "production") {
+    require("./scripts/release-config.cjs").checkRelease(process.env);
+  }
+  return withAndroidManifest(
     {
       ...config,
       extra: {
@@ -24,3 +27,4 @@ export default ({ config }: { config: ExpoConfig }): ExpoConfig =>
       return androidConfig;
     },
   );
+};

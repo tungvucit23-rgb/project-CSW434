@@ -6,7 +6,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-const project = (process.env.GOOGLE_CLOUD_PROJECT ||= "demo-di-chung");
+const project = (process.env.GOOGLE_CLOUD_PROJECT ||= process.env.GCLOUD_PROJECT || "demo-di-chung");
 process.env.PGLITE_DATA_DIR = ":memory:";
 process.env.ENABLE_WORKER = "false";
 process.env.OPENAI_API_KEY = "";
@@ -110,4 +110,14 @@ test("after migration the Firestore backend keeps working: a new proposal gets t
   assert.equal(version, maxSql + 1);
   const outcome = await firestorePlans.castVote("after-migration", "demo-member", "YES");
   assert.ok("applied" in outcome && !outcome.applied);
+});
+
+test("migrated place scores retain individual votes and aggregate", { skip }, async () => {
+  const personal=await firestore().collection('users/demo-member/personalItineraries').get();
+  assert.equal(personal.size,1); assert.equal(personal.docs[0].get('name'),'QA riêng');
+  const summaries = await firestore().collection(`groups/${G}/placeRatings`).get();
+  assert.equal(summaries.size, 1);
+  assert.equal(summaries.docs[0].get("sum"), 8);
+  assert.equal(summaries.docs[0].get("count"), 2);
+  assert.equal((await summaries.docs[0].ref.collection("votes").doc("demo-member").get()).get("stars"), 5);
 });

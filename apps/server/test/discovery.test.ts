@@ -23,6 +23,54 @@ const forecast = (rain = false, missing = false) => {
 };
 const candidates = (changes = {}, weather = forecast()) => buildCandidates(rows, input(changes), weather, city, [], now);
 
+// Release QA matrix. Dates, weather and provider failures are controlled test inputs.
+type QualityCase = {
+  name: string; changes?: Record<string, unknown>; rain?: boolean; missing?: boolean; empty?: boolean;
+  reason?: string; category?: string; environment?: string; count?: number;
+};
+const qualityCases: QualityCase[] = [
+  { name: 'nature', changes: { categories: ['NATURE'] }, category: 'Thiên nhiên' },
+  { name: 'culture', changes: { categories: ['CULTURE'] }, category: 'Văn hóa' },
+  { name: 'food', changes: { categories: ['FOOD_CAFES'] } },
+  { name: 'culture indoors', changes: { categories: ['CULTURE'], environmentPreference: 'INDOOR' }, environment: 'INDOOR' },
+  { name: 'outdoors in dry weather', changes: { environmentPreference: 'OUTDOOR' }, environment: 'OUTDOOR' },
+  { name: 'no verified price, zero budget', changes: { budgetPerPersonVnd: 0 }, reason: 'BUDGET_UNKNOWN' },
+  { name: 'high budget still cannot establish prices', changes: { budgetPerPersonVnd: 1000000000 }, reason: 'BUDGET_UNKNOWN' },
+  { name: 'half hour cannot accommodate a one-hour stop', changes: { durationHours: 0.5 }, empty: true },
+  { name: 'three-hour trip', changes: { durationHours: 3 } },
+  { name: 'all-day trip', changes: { startHour: 6, durationHours: 16 } },
+  { name: 'evening after closing', changes: { startHour: 23, durationHours: 0.5 }, empty: true },
+  { name: 'other city with no matching source rows', changes: { cityId: 'vungtau' }, empty: true },
+  { name: 'thunderstorm excludes outdoor stops', changes: { environmentPreference: 'OUTDOOR' }, rain: true, empty: true },
+  { name: 'indoor alternative during rain', changes: { environmentPreference: 'INDOOR' }, rain: true, reason: 'WEATHER_INDOOR' },
+  { name: 'unavailable forecast is labelled', missing: true, reason: 'WEATHER_UNKNOWN' },
+  { name: 'no weather, photography preferences', changes: { travelStyles: ['PHOTOGRAPHY'] }, missing: true, reason: 'WEATHER_UNKNOWN' },
+  { name: 'one recommendation', changes: { limit: 1 }, count: 1 },
+  { name: 'twelve recommendations', changes: { limit: 12 }, count: 12 },
+  { name: 'family with indoor preference', changes: { travelStyles: ['FAMILY'], environmentPreference: 'INDOOR' }, environment: 'INDOOR' },
+  { name: 'mixed travelling styles', changes: { travelStyles: ['ADVENTURE','RELAXATION'] } },
+  { name: 'different cultural and nature preferences', changes: { categories: ['CULTURE','NATURE'] } },
+];
+for (const item of qualityCases) {
+  test('Release AI: ' + item.name, () => {
+    const query = input(item.changes);
+    const found = buildCandidates(rows, query, forecast(item.rain, item.missing), city, [], now);
+    if (item.empty) { assert.equal(found.length, 0); return; }
+    assert.ok(found.length > 0);
+    const picks = ruleRecommendations(found, query.limit);
+    const validated = validateRecommendations(picks, found, query.limit);
+    assert.equal(validated.length, item.count ?? Math.min(query.limit, found.length));
+    for (const c of found) {
+      assert.equal(c.place.cityId, query.cityId); assert.ok(c.place.geographyVerified);
+      assert.ok(c.visit.startMinute >= query.startHour * 60 && c.visit.endMinute <= (query.startHour + query.durationHours) * 60);
+      if (item.reason) assert.ok(c.codes.some(code => code === item.reason));
+      if (item.category) assert.equal(c.place.category, item.category);
+      if (item.environment) assert.equal(c.place.environment, item.environment);
+    }
+  });
+}
+
+
 test('discovery validates calendar dates, window, budget and bounded preferences', () => {
   assert.throws(() => input({ tripDate: '2026-02-30' }));
   assert.throws(() => input({ startHour: 23, durationHours: 8 }));

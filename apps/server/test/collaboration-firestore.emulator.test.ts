@@ -6,7 +6,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-const project = (process.env.GOOGLE_CLOUD_PROJECT ||= "demo-di-chung");
+const project = (process.env.GOOGLE_CLOUD_PROJECT ||= process.env.GCLOUD_PROJECT || "demo-di-chung");
 process.env.PGLITE_DATA_DIR = ":memory:";
 process.env.ENABLE_WORKER = "false";
 process.env.SEED_DEMO = "false";
@@ -96,10 +96,11 @@ test("wishlist remove is idempotent and logged once", { skip }, async () => {
   assert.equal((await repo.removeFromWishlist(gid, "u-a", places[1])).activity, null);
 });
 
-test("comment targets: exactly one of place/plan, place must be on wishlist or in a group plan", { skip }, async () => {
+test("comment targets: exactly one of place/plan, any place in the group city; unrelated cities and plans are rejected", { skip }, async () => {
   await rejects(repo.validateCommentTarget(gid, "u-a", {}), 400);
   await rejects(repo.validateCommentTarget(gid, "u-a", { placeId: places[0], planId: "p" }), 400);
-  await rejects(repo.validateCommentTarget(gid, "u-a", { placeId: places[2] }), 404);
+  await repo.validateCommentTarget(gid, "u-a", { placeId: places[2] });
+  await rejects(repo.validateCommentTarget(gid, "u-a", { placeId: "vungtau-01" }), 404);
   await rejects(repo.validateCommentTarget(gid, "u-outsider", { placeId: places[0] }), 404);
   // Plans move to Firestore in stage 8; a minimal plan document is enough for the target rules.
   await fs().doc("plans/plan-1").set({ groupId: gid, version: 1, items: [{ placeId: places[2] }] });

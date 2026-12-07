@@ -70,3 +70,17 @@ Không đề xuất Firebase Storage/Messaging keys cho tính năng chưa dùng.
 `.gitignore` được bổ sung bảo vệ `.env.*` trừ file mẫu, `.data`, credentials/service-account patterns, private key/keystore, emulator exports, Android cache/build/APK. Ignore không xóa secret đã bị track; khi có Git phải kiểm `git ls-files`, `git diff --cached` và rotate secret nếu từng lộ. `.env.firebase.example` chỉ chứa placeholder và nhãn PLANNED. Không đọc/copy `.env` thật vào docs, log hay test results. API keys, tokens và password không được ghi vào AI execution metadata hoặc activity.
 
 Khi chạy emulator trên LAN để test device, phải cấu hình bind/network có kiểm soát; mẫu chỉ bind loopback và không hứa thiết bị thật truy cập ngay. Không mở emulator ra Internet.
+
+Release builds use EXPO_PUBLIC_APP_ENV=preview or production. Production requires EXPO_PUBLIC_DATA_SOURCE=api, EXPO_PUBLIC_API_URL over HTTPS, ALLOW_HTTP_DEMO=false and a keystore configured outside Git.
+
+## Triển khai sprint
+
+Container được chuẩn bị tại Dockerfile ở root. Build bằng docker build -t dichung-api . khi Docker engine sẵn sàng. Trong lần kiểm tra này Docker engine chưa chạy nên container runtime UNVERIFIED.
+
+Host HTTPS cần truyền PORT, HOST=0.0.0.0, NODE_ENV=production, AUTH_PROVIDER=firebase, FIRESTORE_DOMAINS=catalogue,core, ALLOW_DEMO=false, SEED_DEMO=false, PGLITE_DATA_DIR=:memory:, GOOGLE_CLOUD_PROJECT, FIREBASE_WEB_API_KEY, JWT_SECRET và CORS_ORIGINS. Gắn Admin identity bằng managed service identity hoặc GOOGLE_APPLICATION_CREDENTIALS ngoài repo. Cấp IAM cho Firestore và FCM theo dịch vụ sử dụng. Health check là GET /api/health. Host/reverse proxy phải hỗ trợ Socket.IO WebSocket upgrade.
+
+OPENAI_API_KEY chỉ đặt trong server secret environment, cùng OPENAI_MODEL và OPENAI_BASE_URL nếu thay mặc định. WEATHERAPI_KEY và TOMORROW_API_KEY đặt ở backend. Thiếu key giữ tình trạng provider rõ ràng.
+
+Android production cần EXPO_PUBLIC_APP_ENV=production, EXPO_PUBLIC_DATA_SOURCE=api, EXPO_PUBLIC_API_URL là HTTPS, EXPO_PUBLIC_FIREBASE_PROJECT_ID và EXPO_PUBLIC_FIREBASE_API_KEY đúng project. Bỏ emulator URL, ALLOW_HTTP_DEMO=false. Cung cấp google-services.json tại apps/mobile/android/app theo package vn.dichung.travel, được gitignore. Gradle kiểm project khớp SDK, bật Firebase Performance Monitoring trong production. Cung cấp DICHUNG_KEYSTORE, DICHUNG_STORE_PASSWORD, DICHUNG_KEY_ALIAS và DICHUNG_KEY_PASSWORD qua môi trường riêng.
+
+Chưa có cloud config hoặc endpoint HTTPS được cấp cho sprint. Alias di-chung-dev trong .firebaserc chưa xác nhận quyền hay deployment. Nghiệm thu phải tạo/đọc lại dữ liệu cloud, kiểm Rules/indexes, Auth revocation, FCM và Performance Console trên project được phép.

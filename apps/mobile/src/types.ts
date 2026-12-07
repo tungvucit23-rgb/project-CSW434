@@ -203,6 +203,7 @@ export type RadarData = {
   coverageUrl: string;
 };
 export type RouteName =
+  | "personal"
   | "login"
   | "register"
   | "forgotPassword"

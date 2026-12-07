@@ -10,7 +10,16 @@ npm.cmd ci
 npm.cmd run web -w @di-chung/mobile
 ```
 
-macOS/Linux dùng `npm` thay `npm.cmd`. Đọc [trạng thái xuất bản và kiểm chứng clone](docs/team/GITHUB_HANDOFF.md) trước khi tích hợp. Backend hiện tại dùng SQL/PGlite; Firebase mới có thiết kế, chưa triển khai.
+macOS/Linux dùng `npm` thay `npm.cmd`. Đọc [trạng thái xuất bản và kiểm chứng clone](docs/team/GITHUB_HANDOFF.md) trước khi tích hợp. Backend hỗ trợ SQL/PGlite và Firestore. Dùng Firebase Emulator để kiểm thử Firebase Auth và Firestore core.
+
+## Chạy và nghiệm thu bản hiện tại
+
+Cài tại root bằng `npm ci`. Từ root, chạy `npm run server` trong terminal thứ nhất. Trong terminal thứ hai đặt `EXPO_PUBLIC_DATA_SOURCE=api`, `EXPO_PUBLIC_API_URL=http://127.0.0.1:4000`, rồi chạy `npm run web`. Trên Windows đặt biến qua `$env:TEN_BIEN='gia-tri'`. Backend có danh mục từ seed; chế độ thời tiết DEMO được ghi nhãn trong ứng dụng.
+
+- **Firebase** — Chạy Auth và Firestore Emulator của cùng project demo, rồi bật `AUTH_PROVIDER=firebase` và `FIRESTORE_DOMAINS=catalogue,core` theo [hướng dẫn tích hợp](docs/team/ANDROID_DEMO.md). Dùng migration dry-run trước khi nạp vào database test. Không chạy test reset trên dữ liệu thật.
+- **AI và thời tiết** — Đặt `OPENAI_API_KEY`, model và các khóa provider thời tiết trong môi trường backend theo [template server](apps/server/.env.example). Không đưa khóa vào biến EXPO_PUBLIC. Khi thiếu provider, AI hiển thị lý do fallback; thời tiết hiển thị thiếu dữ liệu.
+- **Demo** — Dùng ba phiên độc lập. Leader tạo nhóm Đà Lạt và chia sẻ mã, hai người kia tham gia. Thêm điểm vào wishlist, thử đánh giá và bình luận, tạo hai phương án, bỏ một phiếu rồi phiếu thứ hai. Mở lại chi tiết nhóm và thông báo để kiểm lịch chính thức. Kịch bản mưa dùng chế độ DEMO.
+- **Kiểm thử và phát hành** — [Test plan](docs/qa/TEST_PLAN.md), [kết quả nghiệp vụ](docs/qa/TEST_EXECUTION_REPORT.md), [build và cài APK](docs/qa/RELEASE_CHECKLIST.md), [quyết định phát hành](docs/qa/FINAL_RELEASE_REPORT.md).
 
 ## Demo trên Android Studio (backend Firestore, 04/12/2026)
 
@@ -18,7 +27,7 @@ Chạy toàn bộ hệ thống trên emulator Android: Firebase Emulator, backen
 
 ## Bàn giao nhóm — Phase 4 (17/11/2026)
 
-Backend và Database developers bắt đầu từ [docs/team/README.md](docs/team/README.md): kiến trúc, API contract, kế hoạch Backend/Firebase, cài máy theo vai trò và workflow Git. Hiện backend vẫn dùng PostgreSQL/PGlite; Firebase trong Phase 4 là thiết kế và kế hoạch, chưa triển khai. Frontend chạy độc lập bằng Mock Mode theo [hướng dẫn frontend](apps/mobile/FRONTEND_HANDOFF.md).
+Backend và Database developers bắt đầu từ [docs/team/README.md](docs/team/README.md): kiến trúc, API contract, kế hoạch Backend/Firebase, cài máy theo vai trò và workflow Git. Các tài liệu kế hoạch Phase 4 là ảnh chụp lịch sử. Mã hiện tại đã có Firebase Admin, Firebase Auth và repository Firestore. Frontend chạy độc lập bằng Mock Mode theo [hướng dẫn frontend](apps/mobile/FRONTEND_HANDOFF.md).
 
 Các lệnh chạy hệ thống hiện tại và tài liệu các phase trước được giữ bên dưới.
 

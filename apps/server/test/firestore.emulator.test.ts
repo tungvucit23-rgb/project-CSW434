@@ -5,7 +5,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-process.env.GOOGLE_CLOUD_PROJECT ||= "demo-di-chung";
+process.env.GOOGLE_CLOUD_PROJECT ||= process.env.GCLOUD_PROJECT || "demo-di-chung";
 process.env.PGLITE_DATA_DIR = ":memory:";
 process.env.ENABLE_WORKER = "false";
 process.env.SEED_DEMO = "false";

@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const skip = emulator ? false : "FIREBASE_AUTH_EMULATOR_HOST not set (run inside the Auth emulator)";
-const project = (process.env.GOOGLE_CLOUD_PROJECT ||= "demo-di-chung");
+const project = (process.env.GOOGLE_CLOUD_PROJECT ||= process.env.GCLOUD_PROJECT || "demo-di-chung");
 process.env.AUTH_PROVIDER = emulator ? "firebase" : "legacy";
 process.env.PGLITE_DATA_DIR = ":memory:";
 process.env.ENABLE_WORKER = "false";
@@ -125,6 +125,23 @@ test("change-password re-authenticates, revokes old sessions, and swaps the pass
   assert.equal((await post("/auth/login", { email: "anh@example.com", password: "first-pass-1" })).status, 401);
   const fresh: any = await (await post("/auth/login", { email: "anh@example.com", password: "second-pass-2" })).json();
   assert.equal((await me(fresh.token)).status, 200);
+});
+
+test('Firebase client SDK renews credentials and reaches a protected route', { skip }, async () => {
+  const { initializeApp, deleteApp } = await import('firebase/app');
+  const { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } = await import('firebase/auth');
+  const app = initializeApp({ projectId: project, apiKey: 'emulator' }, 'renewal-test');
+  try {
+    const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+    connectAuthEmulator(auth, 'http://' + emulator, { disableWarnings: true });
+    const { user } = await signInWithEmailAndPassword(auth, 'anh@example.com', 'second-pass-2');
+    await sleep(1100);
+    const renewed = await user.getIdToken(true);
+    assert.equal((await verifyToken(renewed)).uid, user.uid);
+    assert.equal((await me(renewed)).status, 200);
+    await signOut(auth);
+    assert.equal(auth.currentUser, null);
+  } finally { await deleteApp(app); }
 });
 
 test("DEMO personas sign in through the Auth emulator with their seeded profiles", { skip }, async () => {

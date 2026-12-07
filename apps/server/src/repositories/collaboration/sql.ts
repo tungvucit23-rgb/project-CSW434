@@ -154,7 +154,7 @@ export const sqlCollaboration: CollaborationRepository = {
     const k = keyset(page.cursor, true);
     const rows = (
       await db.query(
-        `SELECT * FROM notifications WHERE user_id=$1 AND ($2::timestamptz IS NULL OR (${ms('created_at')},id) ${k.op} ($2::timestamptz,$3::text)) ORDER BY ${ms('created_at')} ${k.dir},id ${k.dir} LIMIT $4`,
+        `SELECT * FROM notifications n WHERE user_id=$1 AND (group_id IS NULL OR EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=n.group_id AND m.user_id=$1 AND m.status='ACTIVE')) AND ($2::timestamptz IS NULL OR (${ms('created_at')},id) ${k.op} ($2::timestamptz,$3::text)) ORDER BY ${ms('created_at')} ${k.dir},id ${k.dir} LIMIT $4`,
         [uid, k.t, k.id, limit + 1],
       )
     ).rows.map(notificationView);
@@ -162,7 +162,7 @@ export const sqlCollaboration: CollaborationRepository = {
   },
   async markNotificationRead(uid, nid) {
     const row = (
-      await db.query("UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING *", [nid, uid])
+      await db.query("UPDATE notifications n SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 AND (group_id IS NULL OR EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=n.group_id AND m.user_id=$2 AND m.status='ACTIVE')) RETURNING *", [nid, uid])
     ).rows[0];
     assert(row, 404, "Không tìm thấy thông báo.");
     return notificationView(row);

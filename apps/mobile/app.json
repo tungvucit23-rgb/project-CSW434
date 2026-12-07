@@ -9,6 +9,6 @@
     "web": { "bundler": "metro", "name": "Đi Chung · Chuyến đi cùng nhau" },
     "ios": { "supportsTablet": true },
     "android": { "package": "vn.dichung.travel" },
-    "plugins": ["expo-secure-store"]
+    "plugins": ["expo-secure-store","expo-notifications"]
   }
 }

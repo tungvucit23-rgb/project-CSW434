@@ -171,14 +171,14 @@ export function Button({
 }) {
   const bg =
     variant === "primary"
-      ? C.green
+      ? C.primary
       : variant === "danger"
         ? C.red
         : variant === "secondary"
-          ? C.pale
+          ? C.primaryTint
           : "transparent";
   const color =
-    variant === "primary" || variant === "danger" ? C.white : C.green;
+    variant === "primary" || variant === "danger" ? C.white : C.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -190,7 +190,7 @@ export function Button({
         {
           paddingHorizontal: 17,
           paddingVertical: 12,
-          minHeight: 44,
+          minHeight: 48,
           backgroundColor: bg,
           borderRadius: 12,
           opacity: disabled ? 0.45 : pressed ? 0.75 : 1,

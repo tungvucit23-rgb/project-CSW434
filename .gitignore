@@ -22,6 +22,7 @@ credentials/
 *firebase-adminsdk*.json
 *.pem
 *.key
+google-services.json
 *.jks
 *.keystore
 *.p12

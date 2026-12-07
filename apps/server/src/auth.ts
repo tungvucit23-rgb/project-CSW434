@@ -70,7 +70,10 @@ export async function auth(req: Request, _res: Response, next: NextFunction) {
     const header = req.headers.authorization;
     if (!header?.startsWith("Bearer ")) throw new Error();
     token = await verifyToken(header.slice(7));
-  } catch {
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (config.authProvider === 'firebase' && code && !['auth/argument-error','auth/invalid-id-token','auth/id-token-expired','auth/id-token-revoked','auth/user-disabled','auth/user-not-found'].includes(code))
+      return next(new HttpError(503, 'Dịch vụ xác thực tạm thời không khả dụng.', 'AUTH_UNAVAILABLE'));
     return next(new HttpError(401, "Vui lòng đăng nhập lại.", "UNAUTHORIZED"));
   }
   try {

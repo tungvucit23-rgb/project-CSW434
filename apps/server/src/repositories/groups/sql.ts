@@ -48,15 +48,15 @@ export const sqlGroups: GroupsRepository = {
     return { group: await groupView(await one("SELECT * FROM groups WHERE id=$1", [gid]), uid), activity: null };
   },
   async joinByCode(uid, code) {
-    const g = await one<any>("SELECT * FROM groups WHERE invite_code=$1 AND invite_expires_at>now()", [code]);
-    assert(g, 404, "Mã mời không đúng hoặc đã hết hạn.");
-    // Only a new or returning member changes membership; re-entering the code is idempotent.
-    const joined = (
-      await db.query(
-        `INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'MEMBER') ON CONFLICT(group_id,user_id) DO UPDATE SET status='ACTIVE' WHERE group_members.status<>'ACTIVE' RETURNING user_id`,
-        [g.id, uid],
-      )
-    ).rows.length > 0;
+    const { g, joined } = await db.transaction(async tx => {
+      const g = await one<any>("SELECT * FROM groups WHERE invite_code=$1 AND invite_expires_at>now() FOR UPDATE", [code], tx);
+      assert(g, 404, "Mã mời không đúng hoặc đã hết hạn.");
+      const member = await one("SELECT status FROM group_members WHERE group_id=$1 AND user_id=$2",[g.id,uid],tx);
+      assert(member?.status !== 'LEFT',403,'Cần lời mời cá nhân mới để tham gia lại.');
+      if (!member) await tx.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'MEMBER')",[g.id,uid]);
+      await tx.query('DELETE FROM group_invitations WHERE group_id=$1 AND user_id=$2',[g.id,uid]);
+      return { g, joined:!member };
+    });
     const activity = joined
       ? await recordActivity(g.id, uid, "MEMBER_JOINED", "Một thành viên đã tham gia nhóm.")
       : null;

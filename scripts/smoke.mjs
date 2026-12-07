@@ -59,7 +59,7 @@ async function api(route, token, method = "GET", body, accepted = [200, 201]) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(60000),
   });
-  const data = await response.json();
+  const data = response.status === 204 ? null : await response.json();
   assert.ok(
     accepted.includes(response.status),
     `${method} ${route}: ${response.status} ${JSON.stringify(data)}`,
@@ -205,15 +205,8 @@ try {
       .emitWithAck("group:join", { groupId });
     assert.equal(ack.ok, false);
   });
-  const feedbackOnFirestore = (process.env.FIRESTORE_DOMAINS || "").split(",").some(domain => domain.trim() === "core");
-  await check(feedbackOnFirestore ? "Place feedback reports its storage capability on Firestore" : "Group-only place ratings and comments enforce privacy and authorship", async () => {
+  await check("Group-only place ratings and comments enforce privacy and authorship", async () => {
     const placeId = 'dalat-osm-way-1308586853', target = `/groups/${groupId}/places/${placeId}`;
-    if (feedbackOnFirestore) {
-      await api(`${target}/feedback`, outsider.token, 'GET', undefined, [403, 404]);
-      const response = await api(`${target}/rating`, leader.token, 'PUT', { rating: 5 }, [501]);
-      assert.equal(response.code, 'PLACE_FEEDBACK_UNAVAILABLE');
-      return;
-    }
     const initial = await api(`${target}/feedback`, leader.token);
     assert.equal(initial.rating.count, 0);
     await api(`${target}/feedback`, outsider.token, 'GET', undefined, [403, 404]);
@@ -592,6 +585,49 @@ try {
       );
     },
   );
+  await check('Membership: invitations, transfer, leave, removal, socket eviction, approved history and dissolution',async()=>{
+    const gid=parallelGroup.id, path='/groups/'+gid;
+    const command=(actor,body,status=[200])=>api(path+'/membership',actor.token,'POST',body,status);
+    const memberSocket=io('http://127.0.0.1:'+port,{auth:{token:outsider.token},transports:['websocket']});
+    sockets.push(memberSocket);
+    await new Promise((resolve,reject)=>{memberSocket.once('connect',resolve);memberSocket.once('connect_error',reject);});
+    assert.equal((await memberSocket.timeout(5000).emitWithAck('group:join',{groupId:gid})).ok,true);
+    await command(member,{action:'dissolve'},[403]);
+    await command(leader,{action:'leave'},[409]);
+    await command(leader,{action:'remove',userId:outsider.user.id});
+    await api(path,outsider.token,'GET',undefined,[404]);
+    assert.equal((await memberSocket.timeout(5000).emitWithAck('group:join',{groupId:gid})).ok,false);
+    let leaked=false; memberSocket.on('group:updated',e=>{if(e.groupId===gid)leaked=true;});
+    await api('/groups/join',outsider.token,'POST',{code:parallelGroup.inviteCode},[403]);
+    const invite=()=>command(leader,{action:'invite',email:outsider.user.email});
+    await invite(); await command(outsider,{action:'decline'});
+    await invite(); await command(leader,{action:'revoke',userId:outsider.user.id});
+    await command(outsider,{action:'accept'},[404]); await invite();
+    assert.ok((await api('/invitations',outsider.token)).some(i=>i.groupId===gid));
+    assert.ok((await api(path+'/invitations',leader.token)).some(i=>i.userId===outsider.user.id));
+    await command(outsider,{action:'accept'});
+    const approved=await api('/plans/'+candidateA.id,outsider.token);
+    assert.equal(approved.status,'APPROVED'); assert.equal(approved.yesVotes,2);
+    await command(leader,{action:'transfer',userId:member.user.id});
+    await command(leader,{action:'leave'});
+    assert.equal((await api(path,member.token)).group.currentPlanId,candidateA.id);
+    await command(member,{action:'dissolve'});
+    for(const actor of [member,outsider,leader]) await api(path,actor.token,'GET',undefined,[404]);
+    assert.equal(leaked,false);
+  });
+  await check('Personal CRUD: database readback, independent users and optimistic saves',async()=>{
+    const path='/personal-itineraries';
+    const input={name:'QA',cityId:'dalat',tripDate:'2030-04-20',startMinute:540,budgetVnd:300000,items:[{placeId:parallelPlaces[0].id,durationMin:30}]};
+    const item=await api(path,leader.token,'POST',input), url=path+'/'+item.id;
+    await api(url,member.token,'PUT',{...input,expectedRevision:1},[404]);
+    const value=await api(url,leader.token,'PUT',{...input,expectedRevision:1,startMinute:600,items:[{placeId:parallelPlaces[1].id,durationMin:50},...input.items]});
+    assert.deepEqual((await api(url,leader.token)).timeline,value.timeline);
+    assert.equal(value.timeline[0].startMinute,600);
+    await api(url,leader.token,'PUT',{...input,expectedRevision:1},[409]);
+    await api(url,member.token,'DELETE',{expectedRevision:2},[404]);
+    await api(url,leader.token,'DELETE',{expectedRevision:2},[204]);
+    await api(url,leader.token,'GET',undefined,[404]);
+  });
   console.log(`${results.length} integration checks passed.`);
 } catch (error) {
   failure = error;

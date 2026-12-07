@@ -235,16 +235,12 @@ try {
   await call("GET", "/radar", member.token); // offline: 502 is a listed, honest answer
   const at = wish[0];
   const placePath = `/groups/${gid}/places/${at.id}`;
-  const rating = await call("PUT", "/groups/:id/places/:placeId/rating", member.token, { rating: 4 }, placePath + "/rating", firestoreMode ? 501 : undefined);
-  const feedback = await call("GET", "/groups/:id/places/:placeId/feedback", member.token, undefined, placePath + "/feedback", firestoreMode ? 501 : undefined);
-  const activity = await call("GET", "/groups/:id/place-activity", member.token, undefined, `/groups/${gid}/place-activity`, firestoreMode ? 501 : undefined);
-  if (firestoreMode) {
-    for (const result of [rating, feedback, activity]) assert.equal(result.code, "PLACE_FEEDBACK_UNAVAILABLE");
-  } else {
-    assert.equal(rating.rating, 4);
-    assert.equal(feedback.rating.mine, 4);
-    assert.ok(activity.places.some((p: {placeId: string}) => p.placeId === at.id));
-  }
+  const rating = await call("PUT", "/groups/:id/places/:placeId/rating", member.token, { rating: 4 }, placePath + "/rating");
+  const feedback = await call("GET", "/groups/:id/places/:placeId/feedback", member.token, undefined, placePath + "/feedback");
+  const activity = await call("GET", "/groups/:id/place-activity", member.token, undefined, `/groups/${gid}/place-activity`);
+  assert.equal(rating.rating, 4);
+  assert.equal(feedback.rating.mine, 4);
+  assert.ok(activity.places.some((p: {placeId: string}) => p.placeId === at.id));
   await call("POST", "/groups/:id/rain-reports", member.token, { latitude: at.latitude, longitude: at.longitude, accuracyM: 30, condition: "RAIN" }, `/groups/${gid}/rain-reports`);
   await call("GET", "/groups/:id/verification", member.token, undefined, `/groups/${gid}/verification`);
 

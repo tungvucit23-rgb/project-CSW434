@@ -160,19 +160,23 @@
     {
       "name": "help",
       "title": "Đi Chung cùng bạn"
+    },
+    {
+      "name": "personal",
+      "title": "Lịch cá nhân"
     }
   ],
   "operations": [
     {
       "method": "GET",
       "path": "/groups/:id/place-activity",
-      "status": "Existing but requires migration",
+      "status": "Verified on SQL and Firestore",
       "sourceHandlerFile": "apps/server/src/routes/place-feedback.ts",
-      "sourceHandlerLine": 16,
-      "targetNeedsMigration": true,
+      "sourceHandlerLine": 12,
+      "targetNeedsMigration": false,
       "targetMissing": false,
       "module": "collaboration/place feedback",
-      "collection": "SQL: place_ratings, comments, places (Firestore: 501)",
+      "collection": "placeRatings/votes, comments, places",
       "screens": [
         "map"
       ],
@@ -180,8 +184,7 @@
         401,
         404,
         429,
-        500,
-        501
+        500
       ],
       "realtime": [],
       "viewDependencies": [
@@ -194,13 +197,13 @@
     {
       "method": "GET",
       "path": "/groups/:id/places/:placeId/feedback",
-      "status": "Existing but requires migration",
+      "status": "Verified on SQL and Firestore",
       "sourceHandlerFile": "apps/server/src/routes/place-feedback.ts",
-      "sourceHandlerLine": 33,
-      "targetNeedsMigration": true,
+      "sourceHandlerLine": 30,
+      "targetNeedsMigration": false,
       "targetMissing": false,
       "module": "collaboration/place feedback",
-      "collection": "SQL: place_ratings, comments, places (Firestore: 501)",
+      "collection": "placeRatings/votes, comments, places",
       "screens": [
         "map",
         "placeDetail"
@@ -210,8 +213,7 @@
         401,
         404,
         429,
-        500,
-        501
+        500
       ],
       "realtime": [],
       "viewDependencies": [
@@ -224,13 +226,13 @@
     {
       "method": "PUT",
       "path": "/groups/:id/places/:placeId/rating",
-      "status": "Existing but requires migration",
+      "status": "Verified on SQL and Firestore",
       "sourceHandlerFile": "apps/server/src/routes/place-feedback.ts",
-      "sourceHandlerLine": 49,
-      "targetNeedsMigration": true,
+      "sourceHandlerLine": 47,
+      "targetNeedsMigration": false,
       "targetMissing": false,
       "module": "collaboration/place feedback",
-      "collection": "SQL: place_ratings, comments, places (Firestore: 501)",
+      "collection": "placeRatings/votes, comments, places",
       "screens": [
         "map",
         "placeDetail"
@@ -240,8 +242,7 @@
         401,
         404,
         429,
-        500,
-        501
+        500
       ],
       "realtime": [
         "place:feedback"
@@ -1357,6 +1358,132 @@
       "realtime": [],
       "viewDependencies": [
         "activity:created"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/personal-itineraries",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/personal-itineraries",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/personal-itineraries/generate",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/personal-itineraries/:id",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/personal-itineraries/:id",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/personal-itineraries/:id",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "personal",
+      "collection": "personalItineraries",
+      "screens": [
+        "personal"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/invitations",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "membership/push",
+      "collection": "invitations, members, pushDevices",
+      "screens": [
+        "members",
+        "notifications"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/groups/:id/invitations",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "membership/push",
+      "collection": "invitations, members, pushDevices",
+      "screens": [
+        "members",
+        "notifications"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/groups/:id/membership",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "membership/push",
+      "collection": "invitations, members, pushDevices",
+      "screens": [
+        "members",
+        "notifications"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/devices/push",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "membership/push",
+      "collection": "invitations, members, pushDevices",
+      "screens": [
+        "members",
+        "notifications"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/devices/push",
+      "status": "Implemented, acceptance scope in QA report",
+      "targetMissing": false,
+      "module": "membership/push",
+      "collection": "invitations, members, pushDevices",
+      "screens": [
+        "members",
+        "notifications"
       ]
     }
   ],

@@ -177,12 +177,14 @@ export const firestoreGroups: GroupsRepository = {
       // A rotated or expired code on the group itself is also refused (service check, not TTL).
       if (!group.exists || group.get("inviteCode") !== code || (group.get("inviteExpiresAt") as Timestamp).toMillis() <= now.toMillis())
         throw new HttpError(404, "Mã mời không đúng hoặc đã hết hạn.");
+      assert(!member.exists || member.get('status') !== 'LEFT',403,'Cần lời mời cá nhân mới để tham gia lại.');
       if (member.exists && member.get("status") === "ACTIVE")
         return { gid, group: group.data()!, role: member.get("role"), joined: false, activity: null };
       // Rejoin keeps history; only the recorded leader may come back as LEADER (one leader invariant).
       const role = member.exists && member.get("role") === "LEADER" && group.get("leaderId") === uid ? "LEADER" : "MEMBER";
       if (member.exists) tx.update(memberRef(gid, uid), { status: "ACTIVE", role, joinedAt: now, updatedAt: now });
       else tx.create(memberRef(gid, uid), { groupId: gid, userId: uid, role, status: "ACTIVE", joinedAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION });
+      tx.delete(groupRef(gid).collection('invitations').doc(uid));
       if (!prefs.exists) tx.create(prefsRef(gid, uid), defaultPrefs(uid, now));
       tx.update(groupRef(gid), { memberCount: FieldValue.increment(1), membershipRevision: FieldValue.increment(1), updatedAt: now });
       const activity = writeActivity(tx, gid, { actor: actorOf(users.get(uid)), action: "MEMBER_JOINED", message: `${users.get(uid)?.name ?? "Một thành viên"} đã tham gia nhóm.`, entityType: "member", entityId: uid }, now);

@@ -1,6 +1,6 @@
 # API contract handoff
 
-Base URL: EXPO_PUBLIC_API_URL; client appends /api. Existing names/payloads are preserved from ../../docs/API-CONTRACT.md and the current API implementation. Group-only place feedback and its SQL migration are documented in ../../docs/PLACE-FEEDBACK.md. 44 operations are specified below; only the two password operations are new proposals. The place-feedback addition updates the existing SQL backend; Firebase integration remains a separate backend/database workstream.
+Base URL: EXPO_PUBLIC_API_URL; client appends /api. Existing names/payloads are preserved from ../../docs/API-CONTRACT.md and the current API implementation. Group-only place feedback and its SQL migration are documented in ../../docs/PLACE-FEEDBACK.md. 44 operations are specified below; place feedback is implemented in SQL and Firestore core. Password recovery requires a configured identity provider.
 
 Public routes have no Bearer header. All other routes use Authorization: Bearer <session-token>. Group reads require membership; mutations additionally require leader/author checks as indicated. The server is authoritative for every permission, electorate, revision, vote, approval and verified weather fact. Client role checks are presentation only.
 
@@ -26,7 +26,7 @@ Current integration: Socket.io handshake auth:{token}; emit group:join {groupId}
 - Authorization: member.
 - Request type: `path group id`
 - Response type: `GroupPlaceActivity`
-- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
 - Related routes: map
 - Mock fixture: group-scoped rating and place comment aggregates
 - Realtime: place:feedback, comment:created, comment:updated, comment:deleted
@@ -48,7 +48,7 @@ Response example:
 - Authorization: member.
 - Request type: `path group id and placeId; optional cursor`
 - Response type: `PlaceFeedback`
-- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
 - Related routes: map, placeDetail
 - Mock fixture: state.comments / state.placeRatings scoped by group/place
 - Realtime: place:feedback, comment:created, comment:updated, comment:deleted
@@ -77,7 +77,7 @@ Response example:
 - Authorization: member.
 - Request type: `{rating:integer 1..5}`
 - Response type: `{ok:true;rating:number}`
-- Errors: 400, 401, 403, 404, 429, 500, 501 (shared meanings above).
+- Errors: 400, 401, 403, 404, 429, 500 (shared meanings above).
 - Related routes: map, placeDetail
 - Mock fixture: one rating per group/place/user
 - Realtime: place:feedback

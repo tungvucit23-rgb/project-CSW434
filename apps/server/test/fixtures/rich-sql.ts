@@ -10,12 +10,15 @@ import { sqlAiExecutions } from "../../src/repositories/ai/executions.js";
 
 export async function buildRichSqlData() {
   const G = "demo-group";
+  const personalId='c78dd5ff-12d1-4364-bd55-5e2bd6f82699';
+  await db.query('INSERT INTO personal_itineraries(id,owner_id,revision,document) VALUES($1,$2,1,$3)',[personalId,'demo-member',JSON.stringify({id:personalId,revision:1,name:'QA riêng',items:[]})]);
   // A new plan, applied by majority.
   const plan = await generatePlan(G, "demo-leader", "demo", "INITIAL", undefined, { skipNotify: true });
   await vote(plan.id, "demo-leader", "YES");
   await vote(plan.id, "demo-member", "YES");
   // Collaboration.
   const wish = await sqlCollaboration.wishlist(G, "demo-member");
+  await db.query("INSERT INTO place_ratings (group_id,place_id,user_id,stars) VALUES ($1,$2,$3,5),($1,$2,$4,3)", [G, wish[0].id, "demo-member", "demo-leader"]);
   await sqlCollaboration.setWishlistNote(G, "demo-member", wish[0].id, "Đi sớm");
   await sqlCollaboration.createComment(G, "demo-member", { planId: plan.id }, "Phương án ổn");
   const deleted = await sqlCollaboration.createComment(G, "demo-third", { placeId: wish[0].id }, "Sẽ xóa");
@@ -40,7 +43,7 @@ export async function buildRichSqlData() {
 export const TABLE_COUNTS = async () =>
   Object.fromEntries(
     await Promise.all(
-      ["plans", "plan_ballots", "comments", "weather_checks", "weather_check_sources", "forecast_verifications", "alerts", "notifications", "rain_reports", "llm_runs", "weather_snapshots", "provider_request_log", "activity_logs"].map(
+      ["place_ratings", "plans", "plan_ballots", "comments", "weather_checks", "weather_check_sources", "forecast_verifications", "alerts", "notifications", "rain_reports", "llm_runs", "weather_snapshots", "provider_request_log", "activity_logs"].map(
         async (t) => [t, (await one<any>(`SELECT count(*)::int AS n FROM ${t}`)).n],
       ),
     ),
