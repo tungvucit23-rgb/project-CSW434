@@ -1,0 +1,38 @@
+{
+  "title": "Wishlist Integration Flow",
+  "nodes": [
+    "Member presses Add",
+    "POST group wishlist",
+    "Verify active membership",
+    "Atomic wishlist write",
+    "REST response / outbox",
+    "Other client refetches"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "placeId"
+    ],
+    [
+      1,
+      2,
+      "ID token"
+    ],
+    [
+      2,
+      3,
+      "authorize"
+    ],
+    [
+      3,
+      4,
+      "commit"
+    ],
+    [
+      4,
+      5,
+      "wishlist event"
+    ]
+  ]
+}

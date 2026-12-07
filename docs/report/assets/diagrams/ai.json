@@ -1,0 +1,43 @@
+{
+  "title": "AI Recommendation and Planner Workflow",
+  "nodes": [
+    "Inputs + sourced places",
+    "Time / budget / weather facts",
+    "Gemini / OpenAI response",
+    "Schema + grounding checks",
+    "Rule-based fallback",
+    "Explained result / timeline"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "normalize"
+    ],
+    [
+      1,
+      2,
+      "bounded request"
+    ],
+    [
+      2,
+      3,
+      "structured output"
+    ],
+    [
+      3,
+      4,
+      "invalid / unavailable"
+    ],
+    [
+      3,
+      5,
+      "valid"
+    ],
+    [
+      4,
+      5,
+      "RULE_BASED"
+    ]
+  ]
+}

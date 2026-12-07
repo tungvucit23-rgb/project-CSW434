@@ -1,5 +1,7 @@
 # Bàn giao kỹ thuật Đi Chung — Phase 4
 
+Cập nhật 07/12/2026: xem [cấu hình Gemini/OpenAI và fallback](REAL_AI_SETUP.md) và [nghiệm thu AI thật](../qa/REAL_AI_ACCEPTANCE.md). Nội dung Phase 4 bên dưới là kế hoạch lịch sử, không mô tả đầy đủ trạng thái Firebase hiện tại.
+
 Ngày kiểm tra: **17/11/2026**, múi giờ `Asia/Ho_Chi_Minh`. Bộ này mô tả mã nguồn đang có và thiết kế bước tiếp theo; **chưa triển khai Firebase, chưa di chuyển dữ liệu**. Phase 5 bổ sung [bàn giao GitHub và kiểm chứng clone](GITHUB_HANDOFF.md); kết quả Phase 3/4 được giữ như bằng chứng lịch sử.
 
 ## Đọc theo vai trò

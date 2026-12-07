@@ -51,9 +51,10 @@ try {
     checks.push(`${next}: invalid/unavailable AI is never reported as successful LLM output`);
   }
   calls = 0;
-  const empty = await recommend('demo-leader', { ...input, cityId: 'vungtau' });
+  // Vung Tau now has 23 sourced coordinates. Use an actually empty filter intersection.
+  const empty = await recommend('demo-leader', { ...input, cityId: 'vungtau', categories: ['NATURE'], environmentPreference: 'INDOOR' });
   assert.equal(empty.recommendations.length, 0); assert.equal(empty.engine, 'RULE_BASED'); assert.equal(calls, 0);
-  checks.push('No source-backed candidates produces an honest empty result, with no model call');
+  checks.push('No eligible candidates after filters produces an honest empty result, with no model call');
   await mkdir('artifacts', { recursive: true });
   await writeFile('artifacts/recommendation-contract-results.json', JSON.stringify({ checks, provider: 'LOCAL_HTTP_TEST_DOUBLE', realOpenAIVerified: false }, null, 2));
   console.log(`${checks.length} recommendation HTTP contract checks passed (local mock, not real OpenAI).`);

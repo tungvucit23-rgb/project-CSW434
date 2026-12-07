@@ -1,0 +1,43 @@
+{
+  "title": "Firestore Database Structure",
+  "nodes": [
+    "users/{uid}",
+    "groups/{gid}",
+    "places/{id} + cities",
+    "plans/{pid}",
+    "comments/{id}",
+    "weatherChecks + outbox"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "members / invitations"
+    ],
+    [
+      1,
+      2,
+      "wishlist placeId"
+    ],
+    [
+      1,
+      3,
+      "groupId / currentPlanId"
+    ],
+    [
+      3,
+      0,
+      "votes/{uid}"
+    ],
+    [
+      4,
+      1,
+      "groupId"
+    ],
+    [
+      5,
+      1,
+      "groupId / events"
+    ]
+  ]
+}

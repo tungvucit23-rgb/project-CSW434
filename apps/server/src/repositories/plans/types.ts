@@ -2,6 +2,7 @@ import type { ActivityItem } from "../groups/types.js";
 
 /** Snapshot of the group's trip settings stored on every plan (DB plan "Constraints snapshot"). */
 export type PlanConstraints = {
+  ai?: import('../../ai-provider.js').AiEvidence;
   cityId: string;
   tripDate: string;
   startHour: number;

@@ -1,5 +1,7 @@
 # Đi Chung trên LDPlayer
 
+AI thật được cấu hình riêng trong apps/server/.env.ai.local; không đặt key trong Android. Xem [cấu hình và nghiệm thu AI](../team/REAL_AI_SETUP.md). Khi provider lỗi/quota hoặc output không đạt kiểm định, màn hình hiển thị RULE_BASED; đây không phải kết quả AI thật. Chỉ trưởng nhóm chạy scene Planner, thành viên chờ proposal và biểu quyết.
+
 Chạy START_DEMO.bat ở root hoặc artifacts/demo. Giữ cửa sổ đến khi xuất hiện DEMO STARTED. Script kiểm tra Node, Java, Firebase CLI, dependencies và APK trước khi chạy. Dùng [tài khoản demo](DEMO_ACCOUNTS.md) để đăng nhập. [Kết quả nghiệm thu](DEMO_TEST_REPORT.md) ghi phạm vi đã kiểm tra trên LDPlayer và browser.
 
 Backend ở http://127.0.0.1:4020, Auth Emulator 19420, Firestore 18420. LDPlayer dùng ADB reverse cho API và Auth. Socket.IO dùng cùng API origin. Script chọn instance LDPLAYER_INDEX, mặc định 0. Có thể đặt LDPLAYER_HOME nếu LDPlayer nằm ngoài vị trí tự phát hiện.

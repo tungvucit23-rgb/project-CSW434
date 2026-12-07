@@ -508,8 +508,9 @@ export default function App() {
     detail,
     selectedId,
     selectGroup: (id) => {
-      setDetail(null);
+      if(id !== selectedId)setDetail(null);
       setSelectedId(id);
+      refresh();
     },
     refresh,
     revision,
@@ -2465,7 +2466,7 @@ function PlanLabel({ plan }: { plan: Plan }) {
       {plan.demo && <Pill tone="amber">DEMO</Pill>}
       <Pill tone={plan.engine === "LLM" ? "green" : "muted"}>
         {plan.engine === "LLM"
-          ? "LLM · Đã kiểm định"
+          ? `${plan.ai?.provider || "LLM"} · Đã kiểm định`
           : "RULE_BASED · Theo quy tắc"}
       </Pill>
       <Pill

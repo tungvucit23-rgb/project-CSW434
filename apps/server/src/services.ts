@@ -47,7 +47,7 @@ async function logActivity(groupId: string, actorId: string | null, action: stri
   if (usesFirestoreCore()) return recordActivityFs(groupId, actorId, action, message);
   return activity(groupId, actorId, action, message);
 }
-export async function generatePlan(
+async function generatePlanInternal(
   groupId: string,
   userId: string,
   mode: "demo" | "live",
@@ -136,7 +136,7 @@ export async function generatePlan(
     groupId,
     createdBy: userId,
     basePlanId: group.current_plan_id ?? null,
-    constraints,
+    constraints: {...constraints, ai:draft.ai},
     kind: task,
     engine: draft.engine,
     demo: mode === "demo",
@@ -538,4 +538,13 @@ export async function workerTick(
       `Worker: bước ${f.step}${f.groupId ? ` nhóm ${f.groupId}` : ""} lỗi (${f.error}); sẽ thử lại ở chu kỳ tiếp theo.`,
     );
   return { checkedGroups: trips.length, failures, skipped: false as const };
+}
+
+// Coalesce duplicate clicks for the same actor and group; never share an unauthorized result.
+const pendingPlans=new Map<string,ReturnType<typeof generatePlanInternal>>();
+export function generatePlan(...args:Parameters<typeof generatePlanInternal>) {
+  const key=JSON.stringify(args);
+  const existing=pendingPlans.get(key);if(existing)return existing;
+  const work=generatePlanInternal(...args).finally(()=>pendingPlans.delete(key));
+  pendingPlans.set(key,work);return work;
 }

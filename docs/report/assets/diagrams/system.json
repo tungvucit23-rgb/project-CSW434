@@ -1,0 +1,43 @@
+{
+  "title": "System Architecture",
+  "nodes": [
+    "Android / Expo client",
+    "Express REST + Socket.IO",
+    "Firebase Auth Emulator",
+    "Firestore Emulator",
+    "AI + weather adapters",
+    "Leaflet / OSM tiles"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "JSON / events"
+    ],
+    [
+      0,
+      2,
+      "sign in"
+    ],
+    [
+      1,
+      2,
+      "verify ID token"
+    ],
+    [
+      1,
+      3,
+      "Admin SDK"
+    ],
+    [
+      1,
+      4,
+      "validated inputs"
+    ],
+    [
+      0,
+      5,
+      "map WebView"
+    ]
+  ]
+}

@@ -80,6 +80,7 @@ export type Plan = {
   kind: "INITIAL" | "RAIN_CHANGE" | "MANUAL_CHANGE";
   status: "DRAFT" | "VOTING" | "APPROVED" | "REJECTED" | "EXPIRED" | "STALE";
   engine: "LLM" | "RULE_BASED";
+  ai?: {provider:string;model:string|null;executionMs:number;validation:string;providerStatus:string};
   demo: boolean;
   summary: string;
   items: PlanItem[];
@@ -259,6 +260,7 @@ export type Recommendation = {
   distanceFromCityKm: number; factIds: string[]; facts: Record<string, unknown>; place: Place; alternativePlaceIds: string[];
 };
 export type RecommendationResult = {
+  ai?: {provider:string;model:string|null;executionMs:number;validation:string;providerStatus:string};
   requestId: string; engine: 'LLM' | 'RULE_BASED'; demo: boolean; model: string | null; fallbackReason: string | null;
   cityId: string; groupId: string | null; input: DiscoveryInput; recommendations: Recommendation[]; candidateCount: number;
   groupPreferenceCount: number; weather: WeatherSummary; generatedAt: string; cached: boolean; warnings: string[];

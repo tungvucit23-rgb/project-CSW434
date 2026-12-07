@@ -1,0 +1,38 @@
+{
+  "title": "Backend Project Structure",
+  "nodes": [
+    "src/app.ts + index.ts",
+    "src/routes/",
+    "src/repositories/",
+    "src/firebase/",
+    "planner + recommendations",
+    "weather + realtime"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "mount"
+    ],
+    [
+      1,
+      2,
+      "data contracts"
+    ],
+    [
+      2,
+      3,
+      "Admin initialization"
+    ],
+    [
+      1,
+      4,
+      "generation"
+    ],
+    [
+      1,
+      5,
+      "collaboration"
+    ]
+  ]
+}

@@ -1,5 +1,7 @@
 # Kết quả nghiệm thu LDPlayer ngày 07/12/2026
 
+Ghi chú cập nhật AI: bảng và checksum dưới đây là baseline trước tích hợp Gemini. APK hiện tại đối chiếu artifacts/demo/APK_METADATA.json; nghiệm thu model thật và giới hạn xem [REAL_AI_ACCEPTANCE](../qa/REAL_AI_ACCEPTANCE.md). Không dùng các ảnh RULE_BASED cũ làm chứng cứ Gemini.
+
 **DEMO READY cho một LDPlayer và một browser client cộng tác trên máy Windows hiện tại.**
 
 ## Môi trường và artifact

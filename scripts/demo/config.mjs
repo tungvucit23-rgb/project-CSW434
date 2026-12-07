@@ -1,9 +1,15 @@
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const runtime = resolve(root, 'artifacts/demo/runtime');
 export const output = resolve(root, 'artifacts/demo');
 export const project = 'demo-di-chung-ldplayer';
+const aiFile=resolve(root,'apps/server/.env.ai.local');
+const localAi=existsSync(aiFile)?parse(readFileSync(aiFile)):{};
+const aiKeys=['AI_PROVIDER','GEMINI_API_KEY','GEMINI_MODEL','OPENAI_API_KEY','OPENAI_MODEL','AI_TIMEOUT_MS','AI_MAX_CONCURRENCY'];
+const aiEnv=Object.fromEntries(aiKeys.map(k=>[k,process.env[k]??localAi[k]]).filter(([,v])=>v!==undefined));
 export const ports = { api:4020, control:4021, auth:19420, firestore:18420, hub:14420, logging:14421, websocket:19421, web:8086 };
 export const api = 'http://127.0.0.1:'+ports.api;
 export const firebaseConfig = {
@@ -17,7 +23,7 @@ export const demoEnv = {
   AUTH_PROVIDER:'firebase',FIRESTORE_DOMAINS:'catalogue,core', FIREBASE_WEB_API_KEY:'emulator',
   PGLITE_DATA_DIR:':memory:',DATABASE_URL:'',ALLOW_DEMO:'true',SEED_DEMO:'true',ENABLE_WORKER:'false',
   PORT:String(ports.api),HOST:'127.0.0.1',JWT_SECRET:'local-ldplayer-demo-only',
-  OPENAI_API_KEY:'', WEATHERAPI_KEY:'',TOMORROW_API_KEY:'',
+  ...aiEnv, WEATHERAPI_KEY:'',TOMORROW_API_KEY:'',
   CORS_ORIGINS:'http://127.0.0.1:'+ports.web+',http://localhost:'+ports.web
 };
 export async function ready(url, timeout=180000) {

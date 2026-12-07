@@ -1,0 +1,38 @@
+{
+  "title": "Backend Architecture",
+  "nodes": [
+    "Routes + Zod validation",
+    "Authentication middleware",
+    "Business services",
+    "Repository interfaces",
+    "Firestore adapters",
+    "Socket.IO / outbox"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "request"
+    ],
+    [
+      1,
+      2,
+      "authorized actor"
+    ],
+    [
+      2,
+      3,
+      "domain operation"
+    ],
+    [
+      3,
+      4,
+      "document access"
+    ],
+    [
+      4,
+      5,
+      "committed event"
+    ]
+  ]
+}

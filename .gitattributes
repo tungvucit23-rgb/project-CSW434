@@ -1,0 +1,2 @@
+# Preserve byte offsets in generated vector PDFs when cloning on Windows.
+*.pdf binary

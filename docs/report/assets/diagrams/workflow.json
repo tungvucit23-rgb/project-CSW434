@@ -1,0 +1,38 @@
+{
+  "title": "Group Travel Planning Workflow",
+  "nodes": [
+    "Create group",
+    "Invite / accept membership",
+    "Wishlist + preferences",
+    "Generate proposal",
+    "Frozen electorate votes",
+    "Approve official itinerary"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "organize"
+    ],
+    [
+      1,
+      2,
+      "collaborate"
+    ],
+    [
+      2,
+      3,
+      "leader command"
+    ],
+    [
+      3,
+      4,
+      "VOTING"
+    ],
+    [
+      4,
+      5,
+      "strict majority"
+    ]
+  ]
+}

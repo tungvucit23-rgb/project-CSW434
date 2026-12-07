@@ -1,0 +1,579 @@
+{
+  "date": "2026-12-07",
+  "scope": "Local Firebase Emulator, one LDPlayer and independent browser",
+  "featureStatus": "REAL_AI_VERIFIED: Discovery and Planner",
+  "latestCompleteMatrixStatus": "BLOCKED: seven of eight real generations passed; food HTTP 503 fell back",
+  "fiveDevicePresenter": {
+    "status": "BLOCKED",
+    "reason": "Automation source path pending from user"
+  },
+  "provider": "GEMINI",
+  "model": "gemini-3.5-flash-lite",
+  "modelListed": true,
+  "realApiRuns": [
+    {
+      "artifact": "real-acceptance-1796630167222.json",
+      "at": "2026-12-07T07:56:07.221Z",
+      "status": "BLOCKED",
+      "results": [
+        {
+          "name": "Group itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3953,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3791,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Personal itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3534,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3382,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Infeasible trip",
+          "status": "REVIEW",
+          "http": 400,
+          "ai": null
+        }
+      ]
+    },
+    {
+      "artifact": "real-acceptance-1796630804360.json",
+      "at": "2026-12-07T08:06:44.360Z",
+      "status": "BLOCKED",
+      "results": [
+        {
+          "name": "Nature",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 5320,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 5206,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-osm-node-11048391402",
+            "dalat-26",
+            "dalat-09",
+            "dalat-13",
+            "dalat-23"
+          ]
+        },
+        {
+          "name": "Food",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3659,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3593,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585",
+            "dalat-osm-node-7140136187",
+            "dalat-osm-node-4299365893"
+          ]
+        },
+        {
+          "name": "Low budget",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2679,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2619,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "High budget",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2707,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2652,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "Mixed group preferences",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3222,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3153,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "Group itinerary",
+          "http": 201,
+          "status": "BLOCKED",
+          "elapsedMs": 2842,
+          "ai": {
+            "provider": "RULE_BASED",
+            "model": null,
+            "executionMs": 2739,
+            "validation": "FALLBACK",
+            "providerStatus": "LLM_INVALID_OR_UNAVAILABLE"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Personal itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3994,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3108,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01"
+          ]
+        },
+        {
+          "name": "Rain-informed candidates",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2068,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2011,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285"
+          ]
+        },
+        {
+          "name": "Infeasible trip",
+          "status": "REVIEW",
+          "http": 400,
+          "ai": null
+        }
+      ]
+    },
+    {
+      "artifact": "real-acceptance-1796630889387.json",
+      "at": "2026-12-07T08:08:09.387Z",
+      "status": "BLOCKED",
+      "results": [
+        {
+          "name": "Group itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3628,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3506,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Personal itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 1700,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 1609,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Infeasible trip",
+          "status": "REVIEW",
+          "http": 400,
+          "ai": null
+        }
+      ]
+    },
+    {
+      "artifact": "real-acceptance-1796632044320.json",
+      "at": "2026-12-07T08:27:24.320Z",
+      "status": "BLOCKED",
+      "results": [
+        {
+          "name": "Nature",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2840,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2719,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-osm-node-11048391402",
+            "dalat-26",
+            "dalat-09",
+            "dalat-13",
+            "dalat-23"
+          ]
+        },
+        {
+          "name": "Food",
+          "http": 200,
+          "status": "BLOCKED",
+          "elapsedMs": 4649,
+          "ai": {
+            "provider": "RULE_BASED",
+            "model": null,
+            "executionMs": 4589,
+            "validation": "FALLBACK",
+            "providerStatus": "LLM_HTTP_503"
+          },
+          "fallbackReason": "LLM_UNAVAILABLE_OR_INVALID",
+          "errorCode": null,
+          "placeIds": [
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585",
+            "dalat-osm-node-7140136187",
+            "dalat-osm-node-4299365893"
+          ]
+        },
+        {
+          "name": "Low budget",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2873,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2823,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "High budget",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3249,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3196,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "Mixed group preferences",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 3323,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 3252,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285",
+            "dalat-osm-node-10252337809",
+            "dalat-osm-node-5955859585"
+          ]
+        },
+        {
+          "name": "Group itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 1726,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 1630,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Personal itinerary",
+          "http": 201,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2394,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 1514,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-01",
+            "dalat-03"
+          ]
+        },
+        {
+          "name": "Rain-informed candidates",
+          "http": 200,
+          "status": "REAL_AI_PASS",
+          "elapsedMs": 2275,
+          "ai": {
+            "provider": "GEMINI",
+            "model": "gemini-3.5-flash-lite",
+            "executionMs": 2219,
+            "validation": "VALID",
+            "providerStatus": "OK"
+          },
+          "fallbackReason": null,
+          "errorCode": null,
+          "placeIds": [
+            "dalat-03",
+            "dalat-08",
+            "dalat-osm-node-10846172405",
+            "dalat-osm-node-6152524285"
+          ]
+        },
+        {
+          "name": "Infeasible Discovery",
+          "status": "SAFE_EMPTY",
+          "http": 200,
+          "ai": {
+            "provider": "RULE_BASED",
+            "model": null,
+            "executionMs": 2,
+            "validation": "FALLBACK",
+            "providerStatus": "NOT_CALLED"
+          },
+          "candidateCount": 0,
+          "errorCode": null
+        },
+        {
+          "name": "Infeasible Planner",
+          "status": "SAFE_REJECTED",
+          "http": 422,
+          "errorCode": "NO_FEASIBLE_PLAN"
+        }
+      ]
+    }
+  ],
+  "providerFailure": {
+    "http": 200,
+    "status": "SAFE_FALLBACK",
+    "ai": {
+      "provider": "RULE_BASED",
+      "model": null,
+      "executionMs": 891,
+      "validation": "FALLBACK",
+      "providerStatus": "LLM_HTTP_400"
+    },
+    "count": 6
+  },
+  "nativePlanner": {
+    "id": "8439c042-407a-46a1-b374-d3a2c317db70",
+    "engine": "LLM",
+    "ai": {
+      "provider": "GEMINI",
+      "model": "gemini-3.5-flash-lite",
+      "executionMs": 2117,
+      "validation": "VALID",
+      "providerStatus": "OK"
+    },
+    "status": "APPROVED",
+    "items": [
+      "dalat-03",
+      "dalat-01"
+    ]
+  },
+  "crossClientApproval": {
+    "status": "PASS",
+    "clients": [
+      "LDPlayer leader",
+      "Browser member"
+    ],
+    "planId": "8439c042-407a-46a1-b374-d3a2c317db70",
+    "provider": "GEMINI",
+    "planStatus": "APPROVED",
+    "yesVotes": 2
+  },
+  "nativeDiscovery": {
+    "provider": "GEMINI",
+    "model": "gemini-3.5-flash-lite",
+    "executionMs": 4569,
+    "recommendations": 6,
+    "groupMembers": 3,
+    "weather": "DEMO simulation"
+  },
+  "captures": {
+    "discovery": "../report/assets/screenshots/23_recommendationsResult.png",
+    "planner": "../report/assets/screenshots/30_itineraryMap.png",
+    "approval": "../report/assets/screenshots/40_vote.png"
+  },
+  "regression": {
+    "serverPassed": 112,
+    "mobilePassed": 87,
+    "firestorePassed": 48,
+    "authPassed": 8,
+    "unitEmulatorTotal": 255,
+    "openaiHttpDoubleContractPassed": 4,
+    "discoveryHttpDoubleContractPassed": 8,
+    "typecheck": "PASS"
+  },
+  "security": {
+    "status": "PASS",
+    "sourceFilesChecked": 423,
+    "apkSha256": "d059e08edcf1ec0e15df0838cfc62d4feed10756e41e4daad20979ab37cd546c",
+    "apkKeyAbsent": true,
+    "findings": []
+  },
+  "limits": [
+    "Real success does not establish six-place reliability or model quality statistics",
+    "Simulated weather remains explicitly labelled",
+    "HTTP double tests are not real AI acceptance",
+    "Previous failed runs are retained without relabelling"
+  ]
+}

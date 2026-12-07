@@ -4,6 +4,8 @@
 
 Chạy [START_DEMO.bat](START_DEMO.bat) để mở hệ thống local. Đọc [hướng dẫn trình diễn](docs/demo/DEMO_GUIDE.md), [tài khoản demo](docs/demo/DEMO_ACCOUNTS.md) và [kết quả nghiệm thu](docs/demo/DEMO_TEST_REPORT.md). Bộ đóng gói được tạo trong artifacts/demo, gồm APK và bốn script START/STOP/CHECK/RESET.
 
+AI hiện hỗ trợ Gemini, OpenAI và RULE_BASED fallback. Xem [cấu hình key chỉ ở backend](docs/team/REAL_AI_SETUP.md) và [bằng chứng AI thật, phạm vi nghiệm thu](docs/qa/REAL_AI_ACCEPTANCE.md). Demo năm thiết bị cần được kiểm chứng riêng.
+
 Source của nhóm: [project-CSW434](https://github.com/tungvucit23-rgb/project-CSW434). Bắt đầu từ [bàn giao kỹ thuật](docs/team/README.md), [cài máy theo vai trò](docs/team/TEAM_SETUP.md) và [hướng dẫn Git](docs/team/GIT_WORKFLOW.md).
 
 ```powershell
@@ -21,7 +23,7 @@ macOS/Linux dùng `npm` thay `npm.cmd`. Đọc [trạng thái xuất bản và k
 Cài tại root bằng `npm ci`. Từ root, chạy `npm run server` trong terminal thứ nhất. Trong terminal thứ hai đặt `EXPO_PUBLIC_DATA_SOURCE=api`, `EXPO_PUBLIC_API_URL=http://127.0.0.1:4000`, rồi chạy `npm run web`. Trên Windows đặt biến qua `$env:TEN_BIEN='gia-tri'`. Backend có danh mục từ seed; chế độ thời tiết DEMO được ghi nhãn trong ứng dụng.
 
 - **Firebase** — Chạy Auth và Firestore Emulator của cùng project demo, rồi bật `AUTH_PROVIDER=firebase` và `FIRESTORE_DOMAINS=catalogue,core` theo [hướng dẫn tích hợp](docs/team/ANDROID_DEMO.md). Dùng migration dry-run trước khi nạp vào database test. Không chạy test reset trên dữ liệu thật.
-- **AI và thời tiết** — Đặt `OPENAI_API_KEY`, model và các khóa provider thời tiết trong môi trường backend theo [template server](apps/server/.env.example). Không đưa khóa vào biến EXPO_PUBLIC. Khi thiếu provider, AI hiển thị lý do fallback; thời tiết hiển thị thiếu dữ liệu.
+- **AI và thời tiết** — Chọn `AI_PROVIDER=GEMINI` hoặc `OPENAI`, đặt key và model theo [template AI backend](apps/server/.env.ai.local.example). Khóa thời tiết theo [template server](apps/server/.env.example). Không đưa khóa vào biến EXPO_PUBLIC. Khi thiếu provider, AI hiển thị lý do fallback; thời tiết hiển thị thiếu dữ liệu.
 - **Demo** — Dùng ba phiên độc lập. Leader tạo nhóm Đà Lạt và chia sẻ mã, hai người kia tham gia. Thêm điểm vào wishlist, thử đánh giá và bình luận, tạo hai phương án, bỏ một phiếu rồi phiếu thứ hai. Mở lại chi tiết nhóm và thông báo để kiểm lịch chính thức. Kịch bản mưa dùng chế độ DEMO.
 - **Kiểm thử và phát hành** — [Test plan](docs/qa/TEST_PLAN.md), [kết quả nghiệp vụ](docs/qa/TEST_EXECUTION_REPORT.md), [build và cài APK](docs/qa/RELEASE_CHECKLIST.md), [quyết định phát hành](docs/qa/FINAL_RELEASE_REPORT.md).
 

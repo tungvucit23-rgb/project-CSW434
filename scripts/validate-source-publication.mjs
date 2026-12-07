@@ -19,6 +19,7 @@ const secretPatterns = [
   ['OpenAI-token', /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{25,}/g],
   ['GitHub-token', /\b(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,})/g],
   ['Google-key', /\bAIza[0-9A-Za-z_-]{30,}/g],
+  ['Google-auth-key', /\bAQ\.[0-9A-Za-z_-]{30,}/g],
   ['AWS-access-key', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
   ['JWT-literal', /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}/g],
   ['service-account-key', /"private_key"\s*:\s*"[^"\s]{20,}/g],
@@ -33,7 +34,8 @@ for (const path of paths) {
   files.push({ path, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
   if (data.length > 10 * 1024 * 1024) fail(path, 'File exceeds reviewed source limit of 10 MiB');
   if (data.includes(0)) {
-    if (!/\.(?:png|webp|jpg|jpeg|gif|ico)$/.test(path) && path !== 'apps/mobile/android/gradle/wrapper/gradle-wrapper.jar') fail(path, 'Unreviewed binary file');
+    const reviewedReportDiagram = /^docs\/report\/assets\/diagrams\/(?:system|backend|pipeline|mobile|database|folders|workflow|integration|ai|realtime|navigation|results)\.pdf$/.test(path);
+    if (!/\.(?:png|webp|jpg|jpeg|gif|ico)$/.test(path) && path !== 'apps/mobile/android/gradle/wrapper/gradle-wrapper.jar' && !reviewedReportDiagram) fail(path, 'Unreviewed binary file');
     continue;
   }
   const content = data.toString('utf8');
@@ -68,7 +70,7 @@ for (const path of nestedRepositories) fail(path, 'Nested Git repository require
 async function checkSourceTree(dir) {
   for (const entry of await readdir(resolve(root, dir), { withFileTypes: true })) {
     const path = dir + '/' + entry.name;
-    if (entry.isDirectory()) { if (!skip.has(entry.name) && entry.name !== '.git') await checkSourceTree(path); }
+    if (entry.isDirectory()) { if (!skip.has(entry.name) && entry.name !== '.git' && path !== 'docs/report/output') await checkSourceTree(path); }
     else if (!included.has(path)) fail(path, 'Existing source omitted from publication, including ignored files');
   }
 }

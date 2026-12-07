@@ -13,5 +13,8 @@ for(const action of ['START','STOP','CHECK','RESET']) {
   await writeFile(resolve(root,action+'_DEMO.bat'),wrapper);
   await writeFile(resolve(output,action+'_DEMO.bat'),wrapper.replace('cd /d "%~dp0"','cd /d "%~dp0..\\.."'));
 }
-for(const name of ['DEMO_ACCOUNTS.md','DEMO_GUIDE.md','DEMO_TEST_REPORT.md'])await copyFile(resolve(root,'docs/demo',name),resolve(output,name));
+for(const name of ['DEMO_ACCOUNTS.md','DEMO_GUIDE.md','DEMO_TEST_REPORT.md']) {
+  const content=await readFile(resolve(root,'docs/demo',name),'utf8');
+  await writeFile(resolve(output,name),content.replaceAll('(../team/','(../../docs/team/').replaceAll('(../qa/','(../../docs/qa/'));
+}
 console.log('Demo kit prepared '+output);

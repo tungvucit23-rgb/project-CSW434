@@ -1,0 +1,38 @@
+{
+  "title": "Mobile Navigation Hierarchy",
+  "nodes": [
+    "Login / register / recovery",
+    "Home + profile + settings",
+    "Discover / map / details",
+    "Personal itinerary editor",
+    "Groups / members / wishlist",
+    "Plans / votes / weather"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "session"
+    ],
+    [
+      1,
+      2,
+      "explore"
+    ],
+    [
+      1,
+      3,
+      "personal"
+    ],
+    [
+      1,
+      4,
+      "select group"
+    ],
+    [
+      4,
+      5,
+      "group workspace"
+    ]
+  ]
+}

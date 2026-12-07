@@ -17,6 +17,8 @@ export type AiExecution = {
   model: string | null;
   promptVersion: string;
   inputFacts: unknown;
+  provider?: string;
+  ai?: import('../../ai-provider.js').AiEvidence;
   output: unknown | null;
   validationErrors: string[];
   attemptNo: number;
@@ -60,6 +62,8 @@ export const firestoreAiExecutions: AiExecutionsRepository = {
       userId: r.userId,
       task: r.task,
       model: r.model,
+      provider: r.provider ?? null,
+      ...(r.ai ? {ai:r.ai} : {}),
       promptVersion: r.promptVersion,
       inputFacts: bounded(r.inputFacts),
       output: r.output == null ? null : bounded(r.output),

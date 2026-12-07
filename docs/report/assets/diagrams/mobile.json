@@ -1,0 +1,38 @@
+{
+  "title": "Mobile Application Architecture",
+  "nodes": [
+    "App context + routes",
+    "Screen components",
+    "API adapter",
+    "Firebase session / SecureStore",
+    "Socket.IO subscription",
+    "Map WebView / Leaflet"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "render"
+    ],
+    [
+      1,
+      2,
+      "commands"
+    ],
+    [
+      2,
+      3,
+      "bearer token"
+    ],
+    [
+      4,
+      0,
+      "invalidate / refresh"
+    ],
+    [
+      1,
+      5,
+      "map data"
+    ]
+  ]
+}

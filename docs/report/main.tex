@@ -1,0 +1,46 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[margin=25.4mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\hypersetup{hidelinks,pdftitle={CSW434 — Đi Chung Project Report},pdfauthor={Vũ Đức Tùng; Lê Triết Huân}}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{4pt}
+\setlength{\tabcolsep}{4pt}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+\sloppy
+\begin{document}
+\begin{titlepage}\centering
+\vspace*{12mm}
+{\bfseries EASTERN INTERNATIONAL UNIVERSITY\par}\vspace{9mm}
+{SOFTWARE ENGINEERING\par}\vspace{9mm}
+\includegraphics[width=42mm]{assets/eiu-logo.png}\par\vspace{8mm}
+{ADVANCED MOBILE PROGRAMMING\par}\vspace{17mm}
+{\Large\bfseries Đi Chung\par}\vspace{7mm}
+{\Large\bfseries Smart Group Travel Planning Mobile Application\par}\vspace{16mm}
+{Software Engineering Project Report\par}\vspace{24mm}
+\begin{tabular}{ll}
+Student 1: & Vũ Đức Tùng — 2331200132\\[4pt]
+Student 2: & Lê Triết Huân — 2331200030\\[4pt]
+Lecturer(s): & [LECTURER NAME — TO BE CONFIRMED]\\[4pt]
+Submission Date: & [SUBMISSION DATE — TO BE CONFIRMED]\\[4pt]
+Course Code: & CSW434
+\end{tabular}
+\end{titlepage}
+\pagenumbering{roman}
+\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
+Planning a group trip involves reconciling destination preferences, limited time and different budgets. Decisions are often distributed across messages, while weather changes can make an agreed schedule less suitable. These difficulties motivate a shared mobile workspace in which travelers can discover places, prepare itineraries and make transparent group decisions.
+
+Đi Chung is a smart group travel planning application implemented with React Native and Expo, an Express backend, Firebase Authentication and Firestore-based data management. The application supports destination discovery for Da Lat and Vung Tau, personal itinerary editing, group wishlists, discussion and versioned itinerary proposals. Members vote on proposals before an official itinerary is adopted. Socket.IO distributes update signals so that independent clients can retrieve consistent persisted state.
+
+Two AI workflows provide destination recommendations and itinerary planning from preferences, budget, timing and weather context. Real Gemini requests select and rank known destinations and generate structured schedules. Backend validation checks business constraints, with bounded repair and an explicitly labelled rule-based fallback. Both features were verified on the local API and Android; a Gemini proposal was approved across independent clients. Weather examples retain missing-data distinctions and simulated-condition labels.
+
+The delivered Android APK was tested on LDPlayer with local Firebase emulators and a separate browser client for collaboration. Evidence includes 255 passing unit and emulator tests, API journeys, a historical 41-route browser rendering sweep and new native AI checks. Emulator export and import preserved accounts and saved itinerary data across restart. Cloud deployment, production monitoring, statistical AI quality evaluation and five-device Presenter rehearsal remain outside the verified scope.
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/report.tex}
+\end{document}

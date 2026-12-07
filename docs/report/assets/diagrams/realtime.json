@@ -1,0 +1,48 @@
+{
+  "title": "Real-time Multi-user Synchronization",
+  "nodes": [
+    "LDPlayer account A",
+    "Browser account B",
+    "Socket.IO authorized rooms",
+    "Express business service",
+    "Firestore transaction",
+    "Outbox / event publisher"
+  ],
+  "edges": [
+    [
+      0,
+      3,
+      "REST command"
+    ],
+    [
+      1,
+      2,
+      "room subscription"
+    ],
+    [
+      3,
+      4,
+      "persist"
+    ],
+    [
+      4,
+      5,
+      "durable intent"
+    ],
+    [
+      5,
+      2,
+      "publish"
+    ],
+    [
+      2,
+      0,
+      "refresh"
+    ],
+    [
+      2,
+      1,
+      "refresh"
+    ]
+  ]
+}

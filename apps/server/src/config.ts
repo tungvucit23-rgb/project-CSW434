@@ -1,7 +1,11 @@
 import "dotenv/config";
+import { config as loadAiEnv } from 'dotenv';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
+loadAiEnv({path:resolve(import.meta.dirname,'../.env.ai.local'),quiet:true});
+const aiProvider=(process.env.AI_PROVIDER || (process.env.OPENAI_API_KEY?'OPENAI':'RULE_BASED')).trim().toUpperCase();
+if(!['OPENAI','GEMINI','RULE_BASED'].includes(aiProvider))throw Error('AI_PROVIDER must be OPENAI, GEMINI or RULE_BASED');
 
 export const dataDir =
   process.env.PGLITE_DATA_DIR === ":memory:"
@@ -80,6 +84,11 @@ export const config = {
   weatherApiKey: process.env.WEATHERAPI_KEY,
   tomorrowKey: process.env.TOMORROW_API_KEY,
   openaiKey: process.env.OPENAI_API_KEY,
+  aiProvider: aiProvider as 'OPENAI'|'GEMINI'|'RULE_BASED',
+  geminiKey: process.env.GEMINI_API_KEY?.trim(),
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  aiTimeoutMs: Math.max(1000,Math.min(30000,Number(process.env.AI_TIMEOUT_MS)||25000)),
+  aiMaxConcurrency: Math.max(1,Math.min(2,Number(process.env.AI_MAX_CONCURRENCY)||1)),
   openaiModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",
   openaiBaseUrl: (
     process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"

@@ -25,6 +25,7 @@ export async function composePersonal(input: Input, uid: string, generate: boole
   const places = new Map(rows.map(row => [row.id, row]));
   assert(input.items.every(i => places.has(i.placeId)), 422, 'Địa điểm phải thuộc thành phố của lịch.');
   const weather = (await getWeather(group, 'live')).summary;
+  let ai: import('./ai-provider.js').AiEvidence | null = null;
   let engine: 'MANUAL' | 'RULE_BASED' | 'LLM' = 'MANUAL';
   let items = input.items;
   if (generate) {
@@ -33,7 +34,7 @@ export async function composePersonal(input: Input, uid: string, generate: boole
     assert(candidates.length, 422, 'Chưa có điểm phù hợp để lập lịch.');
     const draft = await makeProposal({ group, places: candidates.map(p => planningPlace(p, input.tripDate)), weather,
       task: 'INITIAL', planningNow: new Date(), currentItems: [], preferences: [], demo: false, userId: uid });
-    engine = draft.engine;
+    engine = draft.engine; ai=draft.ai;
     items = draft.items.map(i => ({ placeId:i.placeId, durationMin:i.endMinute-i.startMinute, earliestMinute:i.startMinute }));
   }
   let minute = input.startMinute;
@@ -56,7 +57,7 @@ export async function composePersonal(input: Input, uid: string, generate: boole
       weather:assessment.status, weatherNote:assessment.explanation, latitude:row.latitude, longitude:row.longitude };
   });
   return { ...input, items, timeline, knownCostVnd, unknownCosts, totalTravelMin, totalMinutes:minute-input.startMinute,
-    overBudget:knownCostVnd > input.budgetVnd, engine, weatherCheckedAt:weather.fetchedAt };
+    overBudget:knownCostVnd > input.budgetVnd, engine, ai, weatherCheckedAt:weather.fetchedAt };
 }
 type Document = Awaited<ReturnType<typeof composePersonal>> & { id:string; revision:number; updatedAt:string };
 export async function listPersonal(uid: string): Promise<Document[]> {

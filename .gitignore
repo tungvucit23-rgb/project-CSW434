@@ -63,3 +63,4 @@ desktop.ini
 *.iml
 __pycache__/
 *.py[cod]
+docs/report/output/

@@ -1,0 +1,67 @@
+[
+  [
+    "React Native",
+    "Introduction",
+    "https://reactnative.dev/docs/getting-started"
+  ],
+  [
+    "Expo",
+    "Expo Documentation",
+    "https://docs.expo.dev/"
+  ],
+  [
+    "Firebase",
+    "Firebase Authentication",
+    "https://firebase.google.com/docs/auth"
+  ],
+  [
+    "Firebase",
+    "Cloud Firestore",
+    "https://firebase.google.com/docs/firestore"
+  ],
+  [
+    "Socket.IO",
+    "Introduction \u2014 Socket.IO v4",
+    "https://socket.io/docs/v4/"
+  ],
+  [
+    "Express",
+    "Express \u2014 Node.js Web Application Framework",
+    "https://expressjs.com/"
+  ],
+  [
+    "OpenAI",
+    "API Documentation",
+    "https://platform.openai.com/docs/overview"
+  ],
+  [
+    "WeatherAPI.com",
+    "Weather API Documentation",
+    "https://www.weatherapi.com/docs/"
+  ],
+  [
+    "Leaflet",
+    "Leaflet API Reference (1.9.4)",
+    "https://leafletjs.com/reference-1.9.4.html"
+  ],
+  [
+    "Firebase",
+    "Firebase Performance Monitoring",
+    "https://firebase.google.com/docs/perf-mon"
+  ],
+  [
+    "Microsoft",
+    "TypeScript Documentation",
+    "https://www.typescriptlang.org/docs/"
+  ],
+  [
+    "Node.js",
+    "Node.js Documentation",
+    "https://nodejs.org/api/"
+  ],
+  [
+    "Google",
+    "Gemini Structured Outputs",
+    "https://aistudio.google.com/docs/structured-output"
+  ]
+]

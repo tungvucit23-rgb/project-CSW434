@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { aiConfigured, providerConfig } from '../llm.js';
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { route } from "../utils.js";
@@ -18,7 +19,8 @@ systemRoutes.get(
       status: firestore && !firestore.ready ? "degraded" : "ok",
       database: db.kind,
       ...(firestore ? { firestore } : {}),
-      llmConfigured: !!config.openaiKey,
+      llmConfigured: aiConfigured(),
+      ai: {provider:providerConfig().provider,model:providerConfig().model,configured:aiConfigured()},
       demoEnabled: config.allowDemo,
     });
   }),

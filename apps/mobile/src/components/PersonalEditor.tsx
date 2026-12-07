@@ -8,7 +8,7 @@ import { useCatalog } from '../map/useCatalog';
 
 type Stop = { placeId:string; durationMin:number; earliestMinute?:number };
 type Draft = { name:string; cityId:string; tripDate:string; startMinute:number; budgetVnd:number; items:Stop[] };
-type Saved = Draft & { id:string; revision:number; totalMinutes:number; totalTravelMin:number; knownCostVnd:number; unknownCosts:number; overBudget:boolean; engine:string;
+type Saved = Draft & { id:string; revision:number; totalMinutes:number; totalTravelMin:number; knownCostVnd:number; unknownCosts:number; overBudget:boolean; engine:string; ai?:{provider:string;model:string|null;executionMs:number}|null;
   timeline:{placeId:string; name:string; startMinute:number; endMinute:number; outsideHours:boolean; weatherNote:string}[] };
 const blank = (): Draft => ({ name:'Lịch của tôi', cityId:'dalat', tripDate:new Date(Date.now()+86400000).toISOString().slice(0,10), startMinute:480, budgetVnd:500000, items:[] });
 const time = (minutes:number) => [Math.floor(minutes/60), minutes%60].map(v => String(v).padStart(2,'0')).join(':');
@@ -69,7 +69,7 @@ export function PersonalEditor({token,cities,run,busy,notify,openPlace}: {token:
     <Button label="Lưu lịch cá nhân" onPress={()=>save(false)} disabled={busy}/>
     {!saved && <Button label="Tạo lịch bằng AI" variant="secondary" onPress={()=>save(true)} disabled={busy}/>}
     {saved && <Card><Txt bold>Lịch trình đã lưu · phiên bản {saved.revision}</Txt>
-      <Txt>{saved.engine==='LLM'?'AI provider':saved.engine==='RULE_BASED'?'Bộ quy tắc':'Thủ công'} · {saved.totalMinutes} phút, gồm {saved.totalTravelMin} phút di chuyển</Txt>
+      <Txt>{saved.engine==='LLM'?(saved.ai?.provider||'LLM'):saved.engine==='RULE_BASED'?'Bộ quy tắc':'Thủ công'} · {saved.totalMinutes} phút, gồm {saved.totalTravelMin} phút di chuyển</Txt>
       <Txt>Chi phí có dữ liệu {saved.knownCostVnd.toLocaleString()} VND · {saved.unknownCosts} điểm chưa rõ giá</Txt>
       {saved.overBudget && <Notice warning>Chi phí đã biết vượt ngân sách.</Notice>}
       {saved.timeline.map(s=><View key={s.placeId}><Txt>{time(s.startMinute)}–{time(s.endMinute)} · {s.name}</Txt><Txt>{s.weatherNote}</Txt>{s.outsideHours && <Notice warning>Ngoài khung giờ tham quan đã ghi nhận.</Notice>}</View>)}

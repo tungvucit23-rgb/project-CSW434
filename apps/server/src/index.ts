@@ -3,6 +3,7 @@ import { Server } from "socket.io";
 import { z } from "zod";
 import { app, validateCommentTarget } from "./app.js";
 import { config } from "./config.js";
+import { aiConfigured, providerConfig } from './llm.js';
 import { db } from "./db.js";
 import { seed } from "./seed.js";
 import { ensureKnownProfile, membership, verifyToken } from "./auth.js";
@@ -98,7 +99,7 @@ io.on("connection", (socket) => {
 const stopWorker = startWorker();
 http.listen(config.port, config.host, () =>
   console.log(
-    `Đi Chung API listening on http://localhost:${config.port} (${db.kind}; demo=${config.allowDemo}; LLM=${config.openaiKey ? "configured" : "RULE_BASED fallback"}; firestore=${[...config.firestoreDomains].join(",") || "off"})`,
+    `Đi Chung API listening on http://localhost:${config.port} (${db.kind}; demo=${config.allowDemo}; AI=${aiConfigured() ? providerConfig().provider : "RULE_BASED fallback"}; firestore=${[...config.firestoreDomains].join(",") || "off"})`,
   ),
 );
 let closing = false;

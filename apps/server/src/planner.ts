@@ -1,4 +1,4 @@
-import { responsesJson } from './llm.js';
+import { responsesJson, aiConfigured, aiEvidence, providerConfig, safeAiError } from './llm.js';
 import { categoryCode, styleMatches } from './travel-facts.js';
 import { z } from "zod";
 import { aiExecutions } from "./repositories/index.js";
@@ -34,7 +34,7 @@ export const outputSchema = {
   additionalProperties: false,
   required: ["summary", "items"],
   properties: {
-    summary: { type: "string" },
+    summary: { type: "string", enum: ['Lịch trình tham quan đề xuất.', 'Lịch trình giả lập đề xuất.'] },
     items: {
       type: "array",
       minItems: 1,
@@ -152,6 +152,8 @@ export function buildInput(ctx: PlannerContext) {
     facts[key] = {
       source: "normalized-provider-data",
       time: s.time,
+      localStartMinute: minuteOf(date,s.time),
+      localEndMinute: minuteOf(date,s.time)+60,
       rainMmH: s.rainMmH,
       probabilityPct: s.probabilityPct,
       rainVotes: s.rainVotes,
@@ -426,41 +428,62 @@ function ruleBased(input: Input): PlannerOutput {
     items,
   };
 }
+// Enumerate individually admissible visits, not complete plans. The model still selects
+// destinations, ordering and visit times; validateOutput checks the combined schedule.
+export function modelVisitOptions(input: ReturnType<typeof buildInput>) {
+  return input.allowedPlaces.flatMap(p=>{
+    const options=[];
+    for(let start=Math.ceil(input.planningStartMinute/30)*30;start+p.durationMin<=input.groupConstraints.endMinute;start+=30){
+      const end=start+p.durationMin;
+      if(p.priceVnd>input.groupConstraints.remainingBudgetVnd || !p.openingWindows.some((w:{start:number;end:number})=>w.start<=start&&end<=w.end))continue;
+      const weather=input.computedWeather.filter(w=>w.localStartMinute<end&&w.localEndMinute>start);
+      if(p.environment==='OUTDOOR'&&weather.some(w=>w.consensus||(w.windKmh!=null&&w.windKmh>=40)||(w.temperatureC!=null&&(w.temperatureC<=5||w.temperatureC>=35))))continue;
+      options.push({placeId:p.id,startMinute:start,endMinute:end,placeFactId:p.factId,weatherFactIds:weather.map(w=>w.factId),neutralExplanation:'Phù hợp khung giờ và thời lượng tham quan.',rainConsensus:weather.some(w=>w.consensus)});
+    }
+    return options;
+  });
+}
 export async function makeProposal(ctx: PlannerContext) {
   const input = buildInput(ctx);
+  const started=Date.now(); let providerStatus=aiConfigured()?'NOT_CALLED':'LLM_NOT_CONFIGURED';
   let result: ReturnType<typeof validateOutput> | undefined,
     llmRunId: string | null = null;
-  if (config.openaiKey) {
-    let lastError = "";
+  if (aiConfigured()) {
+    let lastError = ""; let repairFeedback:unknown=null;
     for (let attempt = 1; attempt <= 2; attempt++) {
+      if(attempt>1)await new Promise(resolve=>setTimeout(resolve,500));
       llmRunId = id();
       let raw: any = null;
       try {
-        raw = await responsesJson({ name: 'group_trip_plan', schema: outputSchema, instructions: SYSTEM_PROMPT + '\nMỗi lượt tham quan phải nằm trọn trong một openingWindows, không đi xuyên giờ nghỉ. informationStatus ASSUMED là giả định kỹ thuật, không được diễn đạt là giá/giờ đã xác minh. EXTREME_INDOOR chỉ dùng khi weather fact được tham chiếu có gió hoặc nhiệt độ đạt ngưỡng bất lợi của ứng dụng.', context: input, previousValidationError: lastError });
+        raw = await responsesJson({ name: 'group_trip_plan', schema: outputSchema, instructions: SYSTEM_PROMPT + 'CRITICAL: Select places, ordering and times yourself. Summary must be neutral Vietnamese without numbers or weather claims, for example: Lịch trình tham quan đề xuất. UTC ISO hour is NOT the local visit hour: weather facts provide localStartMinute/localEndMinute in Asia/Ho_Chi_Minh. Reference weather only when its local interval overlaps the visit. Use exact openingWindows, durationMin and travelMatrix; do not infer missing prices or hours. Prefer a short feasible schedule over many invalid stops. \nMỗi lượt tham quan phải nằm trọn trong một openingWindows, không đi xuyên giờ nghỉ. informationStatus ASSUMED là giả định kỹ thuật, không được diễn đạt là giá/giờ đã xác minh. EXTREME_INDOOR chỉ dùng khi weather fact được tham chiếu có gió hoặc nhiệt độ đạt ngưỡng bất lợi của ứng dụng.', context: {...input,repairFeedback,visitOptions:modelVisitOptions(input),selectionPolicy:'Choose complete visitOptions entries with exact startMinute/endMinute and supplied fact IDs. YOU choose destinations and ordering. Ensure the supplied travelMatrix gap between visits. Use a neutral non-weather explanation unless exact weatherReasonPolicy is supported. Do not invent new times or ISO fact IDs.'}, previousValidationError: lastError });
         result = validateOutput(raw, input);
         await aiExecutions().record({
           id: llmRunId,
           groupId: ctx.group.id,
           userId: ctx.userId ?? null,
           task: ctx.task,
-          model: config.openaiModel,
+          provider: providerConfig().provider, model: providerConfig().model,
           promptVersion: PROMPT_VERSION,
           inputFacts: input,
           output: raw,
           validationErrors: [],
           attemptNo: attempt,
           status: "VALID",
+          ai:aiEvidence(started,raw,true,'OK'),
           engine: "LLM",
           demoRunId: ctx.demo ? "llm-demo" : null,
-        });
+        }).catch(()=>undefined);
         return {
           ...result,
           engine: "LLM" as const,
+          ai: aiEvidence(started,raw,true,'OK'),
           llmRunId,
           fixedItems: input.fixedPrefixItems,
           input,
         };
       } catch (error) {
+        providerStatus=safeAiError(error);
+        repairFeedback={invalidCandidate:raw,requirements:input.allowedPlaces.map(p=>({placeId:p.id,requiredDurationMin:p.durationMin,openingWindows:p.openingWindows,priceVnd:p.priceVnd})),weatherByRejectedVisit:Array.isArray(raw?.items)?raw.items.map((item:any)=>{const slots=input.computedWeather.filter(w=>w.localStartMinute<item.endMinute&&w.localEndMinute>item.startMinute);return {placeId:item.placeId,validWeatherFactIds:slots.map(w=>w.factId),hasRainConsensus:slots.some(w=>w.consensus),hasMissingSources:!slots.length||slots.some(w=>w.validSources<2),neutralReason:WEATHER_REASONS.NEUTRAL};}):[],instruction:'Correct the rejected JSON. Use EXACT durations/windows. For each unchanged visit use ONLY validWeatherFactIds above; RAIN_INDOOR is invalid when hasRainConsensus is false. A neutral non-weather explanation can cite place facts without weather claims. Select fewer stops if necessary.'};
         // Never persist raw network error text, request URLs, or API keys.
         lastError =
           error instanceof Error &&
@@ -474,16 +497,17 @@ export async function makeProposal(ctx: PlannerContext) {
           groupId: ctx.group.id,
           userId: ctx.userId ?? null,
           task: ctx.task,
-          model: config.openaiModel,
+          provider: providerConfig().provider, model: providerConfig().model,
           promptVersion: PROMPT_VERSION,
           inputFacts: input,
           output: raw,
           validationErrors: [lastError],
           attemptNo: attempt,
           status: "INVALID",
+          ai:aiEvidence(started,raw,false,providerStatus),
           engine: "LLM",
           demoRunId: ctx.demo ? "llm-demo" : null,
-        });
+        }).catch(()=>undefined);
       }
     }
   }
@@ -491,6 +515,7 @@ export async function makeProposal(ctx: PlannerContext) {
   return {
     ...result,
     engine: "RULE_BASED" as const,
+    ai: aiEvidence(started,null,false,providerStatus),
     llmRunId: null,
     fixedItems: input.fixedPrefixItems,
     input,

@@ -65,7 +65,7 @@ const proposal = async (over: Record<string, unknown> = {}) => ({
   groupId: gid,
   createdBy: "demo-leader",
   basePlanId: null,
-  constraints: await constraintsOf(),
+  constraints: { ...await constraintsOf(), ...(sqlPlan.ai ? {ai:sqlPlan.ai} : {}) },
   kind: sqlPlan.kind as "INITIAL",
   engine: sqlPlan.engine as "RULE_BASED",
   demo: sqlPlan.demo,

@@ -1,0 +1,43 @@
+{
+  "title": "Request and Response Pipeline",
+  "nodes": [
+    "Authenticated client",
+    "Rate limit + validation",
+    "Membership / ownership",
+    "Transaction + revision",
+    "JSON response",
+    "Event + REST refetch"
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "HTTP"
+    ],
+    [
+      1,
+      2,
+      "valid input"
+    ],
+    [
+      2,
+      3,
+      "permission"
+    ],
+    [
+      3,
+      4,
+      "commit"
+    ],
+    [
+      3,
+      5,
+      "notify"
+    ],
+    [
+      5,
+      0,
+      "updated state"
+    ]
+  ]
+}

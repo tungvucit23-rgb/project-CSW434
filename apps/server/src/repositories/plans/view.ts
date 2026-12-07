@@ -49,6 +49,7 @@ export function buildPlanView(p: PlanCore, itemCores: ItemCore[], placesById: Ma
     kind: p.kind,
     status: p.status,
     engine: p.engine,
+    ...(c.ai ? { ai:c.ai } : {}),
     demo: p.demo,
     summary: p.summary,
     items,
