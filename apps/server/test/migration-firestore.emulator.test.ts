@@ -10,6 +10,8 @@ const project = (process.env.GOOGLE_CLOUD_PROJECT ||= process.env.GCLOUD_PROJECT
 process.env.PGLITE_DATA_DIR = ":memory:";
 process.env.ENABLE_WORKER = "false";
 process.env.OPENAI_API_KEY = "";
+process.env.GEMINI_API_KEY = "";
+process.env.AI_PROVIDER = "RULE_BASED";
 process.env.ALLOW_DEMO = "true";
 const skip = emulator ? false : "FIRESTORE_EMULATOR_HOST not set (run inside the Firestore emulator)";
 

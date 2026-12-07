@@ -1,0 +1,368 @@
+[
+  {
+    "id": "01",
+    "title": "Introduction & Login",
+    "description": "Independent native sessions, verified profile emails and distinct Firebase UIDs.",
+    "notes": "Three independent Firebase accounts. Owner, Member A and Member B each verify their own profile.",
+    "preconditions": [
+      "Shared services healthy",
+      "All configured ADB serials connected",
+      "Same standalone APK installed"
+    ],
+    "devices": "ALL",
+    "sequential": [
+      "Launch application",
+      "Enter each account through UI",
+      "Verify profile and return Home"
+    ],
+    "parallel": [
+      "Independent login on each handset"
+    ],
+    "expectedUI": "Home on every device",
+    "backendAssertions": [
+      "Distinct /auth/me UIDs"
+    ],
+    "databaseAssertions": [
+      "Distinct users documents"
+    ],
+    "timeoutSeconds": 300,
+    "retryPolicy": "Reuse verified session; never re-register",
+    "recovery": "Reconnect only the failed serial; inspect profile before login retry",
+    "holdSeconds": 12,
+    "deviceAssignments": {
+      "owner": "Login and verify profile",
+      "memberA": "Login and verify profile",
+      "memberB": "Login and verify profile"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "02",
+    "title": "Destination Discovery",
+    "description": "Different catalogue tasks on separate native devices.",
+    "notes": "Owner shows 80 places on the map; A searches nature; B searches food. Culture appears in the wishlist and weather in scene 08.",
+    "preconditions": [
+      "Scene 01 passed"
+    ],
+    "devices": "Owner map; member A nature; member B food; member C culture; member D weather when present",
+    "sequential": [
+      "Navigate and search using Unicode input",
+      "Verify actual catalogue results"
+    ],
+    "parallel": [
+      "Map, nature, food, culture and weather views"
+    ],
+    "expectedUI": "Different functional screens",
+    "backendAssertions": [
+      "80 Da Lat records",
+      "Search results exist"
+    ],
+    "databaseAssertions": [
+      "Catalogue IDs are sourced"
+    ],
+    "timeoutSeconds": 180,
+    "retryPolicy": "Read-only navigation retry",
+    "recovery": "Restore app and repeat read-only query",
+    "holdSeconds": 12,
+    "deviceAssignments": {
+      "owner": "80-place map",
+      "memberA": "Nature search",
+      "memberB": "Food/cafe search"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "03",
+    "title": "Live Group Creation & Invitations",
+    "description": "Owner creates a fresh live demo group through UI; members accept invitations.",
+    "notes": "Owner invites two members. All three accept their role and save preferences. Verify exactly three active members.",
+    "preconditions": [
+      "Independent sessions verified"
+    ],
+    "devices": "Owner creates/invites; remaining devices accept",
+    "sequential": [
+      "Create group with valid date and budget",
+      "Invite each email",
+      "Save member preferences"
+    ],
+    "parallel": [
+      "Members accept their own pending invitation"
+    ],
+    "expectedUI": "Same group and correct member count on every handset",
+    "backendAssertions": [
+      "Membership equals configured accounts"
+    ],
+    "databaseAssertions": [
+      "groups and ACTIVE members agree with API"
+    ],
+    "timeoutSeconds": 420,
+    "retryPolicy": "Reconcile group name, invitations and memberships before any repeated UI write",
+    "recovery": "Resume from committed group ID; do not create another group",
+    "holdSeconds": 10,
+    "deviceAssignments": {
+      "owner": "Create group and invite A/B",
+      "memberA": "Accept invite and save preferences",
+      "memberB": "Accept invite and save preferences"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "04",
+    "title": "Collaborative Wishlist & Comments",
+    "description": "Members contribute distinct real places; owner observes genuine synchronization.",
+    "notes": "A adds the lake and a comment; B adds the indoor museum. Owner observes real synchronization without manual refresh.",
+    "preconditions": [
+      "Live group exists with all members"
+    ],
+    "devices": "Members contribute; owner watches wishlist",
+    "sequential": [
+      "Find real places",
+      "Add through UI",
+      "Send a Vietnamese comment"
+    ],
+    "parallel": [
+      "Independent member wishlist additions"
+    ],
+    "expectedUI": "Owner sees contributed place names without manual refresh",
+    "backendAssertions": [
+      "No duplicate place IDs",
+      "Comment author and content match"
+    ],
+    "databaseAssertions": [
+      "Wishlist count and unique document IDs match API"
+    ],
+    "timeoutSeconds": 360,
+    "retryPolicy": "Read existing wishlist/comment before write; unknown outcomes block retry",
+    "recovery": "Recover only failed device; reconcile authoritative records",
+    "holdSeconds": 12,
+    "deviceAssignments": {
+      "owner": "Observe live wishlist",
+      "memberA": "Lake and Vietnamese comment",
+      "memberB": "Indoor museum"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "05",
+    "title": "AI Discovery & Two Proposals",
+    "description": "Leader calls real configured provider, inspects output and creates feasible itinerary alternatives.",
+    "notes": "Only the owner calls Discovery and Planner. Compare two feasible proposals and preserve the actual provider badge.",
+    "preconditions": [
+      "Wishlist exists",
+      "Owner role verified"
+    ],
+    "devices": "Owner generates; members retain group views",
+    "sequential": [
+      "AI destination discovery",
+      "Generate first proposal",
+      "Generate second proposal",
+      "Compare persisted versions"
+    ],
+    "parallel": [
+      "Members observe new proposals"
+    ],
+    "expectedUI": "Provider source, map, times, travel, costs and explanations",
+    "backendAssertions": [
+      "At least two valid proposals",
+      "Real catalogue IDs only",
+      "Selected voting plan has an outdoor stop for weather demonstration"
+    ],
+    "databaseAssertions": [
+      "Plan items and AI metadata persisted"
+    ],
+    "timeoutSeconds": 480,
+    "retryPolicy": "Check existing plan IDs and busy state; never blindly repeat generation",
+    "recovery": "Keep labelled fallback; reconcile whether a proposal was committed",
+    "holdSeconds": 18,
+    "deviceAssignments": {
+      "owner": "Discovery and two plans",
+      "memberA": "Observe proposal history",
+      "memberB": "Observe proposal history"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "06",
+    "title": "Independent Voting",
+    "description": "Members cast separate votes; owner's decisive vote is reserved for scene 07.",
+    "notes": "A votes NO and B votes YES. Owner has not voted; one YES out of three is insufficient.",
+    "preconditions": [
+      "Selected proposal is VOTING"
+    ],
+    "devices": "ALL",
+    "sequential": [
+      "Open same vote",
+      "Cast each member's vote",
+      "Verify exact vote authors"
+    ],
+    "parallel": [
+      "All devices observe the same proposal"
+    ],
+    "expectedUI": "Vote count changes, proposal remains VOTING",
+    "backendAssertions": [
+      "One vote per member",
+      "No premature approval"
+    ],
+    "databaseAssertions": [
+      "Vote document count and choices match"
+    ],
+    "timeoutSeconds": 300,
+    "retryPolicy": "Skip already recorded matching vote; refuse conflicting unknown write",
+    "recovery": "Read authoritative vote before any tap retry",
+    "holdSeconds": 12,
+    "deviceAssignments": {
+      "owner": "Watch live counts, do not vote yet",
+      "memberA": "NO",
+      "memberB": "YES"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "07",
+    "title": "Official Itinerary Approval",
+    "description": "Owner casts the majority-making YES; backend atomically approves and notifies.",
+    "notes": "Owner YES reaches the real 2/3 majority. A opens the official map; B opens notifications.",
+    "preconditions": [
+      "Members' votes committed",
+      "Owner has not voted"
+    ],
+    "devices": "Owner final vote; members timeline/map/votes/notifications",
+    "sequential": [
+      "Owner YES",
+      "Verify APPROVED and currentPlanId",
+      "Show notifications and official views"
+    ],
+    "parallel": [
+      "Different official-plan views on independent devices"
+    ],
+    "expectedUI": "Same official itinerary ID in all roles",
+    "backendAssertions": [
+      "APPROVED",
+      "Strict majority",
+      "Notifications created"
+    ],
+    "databaseAssertions": [
+      "Official plan reference and vote documents agree"
+    ],
+    "timeoutSeconds": 240,
+    "retryPolicy": "Read approval and myVote first",
+    "recovery": "Refetch official plan after reconnect; no second approval write",
+    "holdSeconds": 15,
+    "deviceAssignments": {
+      "owner": "Final YES and official timeline",
+      "memberA": "Official itinerary map",
+      "memberB": "Approval notification"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "08",
+    "title": "Smart Weather Alert",
+    "description": "Explicitly labelled simulated rain proposes a change without replacing the approved itinerary.",
+    "notes": "Rain is explicitly DEMO. Owner triggers the existing scenario; both members view weather. Official itinerary stays unchanged.",
+    "preconditions": [
+      "Official itinerary has an outdoor stop"
+    ],
+    "devices": "Owner triggers scenario; members view warning/notification",
+    "sequential": [
+      "Tap existing Giả lập mưa UI",
+      "Read new proposal and warnings",
+      "Verify official plan unchanged"
+    ],
+    "parallel": [
+      "Weather and notifications on members"
+    ],
+    "expectedUI": "DEMO weather and pending adjustment",
+    "backendAssertions": [
+      "RAIN_CHANGE proposal exists",
+      "Official itinerary unchanged"
+    ],
+    "databaseAssertions": [
+      "Weather check/alert and proposal persisted"
+    ],
+    "timeoutSeconds": 300,
+    "retryPolicy": "Reconcile latest rain proposal and alerts before trigger",
+    "recovery": "Reuse committed adjustment rather than generating another",
+    "holdSeconds": 15,
+    "deviceAssignments": {
+      "owner": "Trigger labelled rain and inspect proposal",
+      "memberA": "Weather warning",
+      "memberB": "Weather warning"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "09",
+    "title": "Personal Itinerary Persistence",
+    "description": "Member A creates, edits, reorders, saves and reopens an independent personal itinerary.",
+    "notes": "Only A edits a personal itinerary and restarts that APK. Owner and B retain the group state.",
+    "preconditions": [
+      "Official group plan exists"
+    ],
+    "devices": "Member A edits; other devices remain in group",
+    "sequential": [
+      "Create and save personal itinerary",
+      "Add place and reorder",
+      "Save revision",
+      "Close/reopen APK",
+      "Read saved itinerary"
+    ],
+    "parallel": [
+      "Other handsets retain official itinerary"
+    ],
+    "expectedUI": "Saved personal itinerary after app restart",
+    "backendAssertions": [
+      "Personal owner UID/revision/items correct",
+      "Group plan unchanged"
+    ],
+    "databaseAssertions": [
+      "Personal document persisted separately from group plan"
+    ],
+    "timeoutSeconds": 420,
+    "retryPolicy": "Use saved personal ID and expected revision; no duplicate creation",
+    "recovery": "Read personal list and reopen matching run name",
+    "holdSeconds": 12,
+    "deviceAssignments": {
+      "owner": "Retain group view",
+      "memberA": "Create, edit, reorder, save and reopen",
+      "memberB": "Retain group view"
+    },
+    "presentationDeviceCount": 3
+  },
+  {
+    "id": "10",
+    "title": "Final Showcase",
+    "description": "Hold all emulator windows open and publish results from executed checks.",
+    "notes": "Three-device final showcase: group dashboard, approved itinerary map and real vote result. Keep all three apps open.",
+    "preconditions": [
+      "All required business checkpoints present"
+    ],
+    "devices": "ALL",
+    "sequential": [
+      "Verify final shared state",
+      "Arrange showcase screens",
+      "Capture each device and report"
+    ],
+    "parallel": [
+      "Dashboard, map, vote, notifications and weather when five devices present"
+    ],
+    "expectedUI": "Final screens held open",
+    "backendAssertions": [
+      "Same official plan",
+      "Correct member and vote count"
+    ],
+    "databaseAssertions": [
+      "Final API/Firestore agreement"
+    ],
+    "timeoutSeconds": 240,
+    "retryPolicy": "Read-only recovery only",
+    "recovery": "Restore one view without resetting the run",
+    "holdSeconds": 20,
+    "deviceAssignments": {
+      "owner": "Group dashboard with three members",
+      "memberA": "Approved itinerary map",
+      "memberB": "2 YES / 1 NO result"
+    },
+    "presentationDeviceCount": 3
+  }
+]

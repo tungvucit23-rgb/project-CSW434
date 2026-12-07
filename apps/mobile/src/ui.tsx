@@ -54,6 +54,7 @@ export function Icon({
 }
 export function Txt({
   children,
+  testID,
   size = 14,
   color = C.text,
   bold,
@@ -61,6 +62,7 @@ export function Txt({
   selectable,
 }: {
   children?: ReactNode;
+  testID?: string;
   size?: number;
   color?: string;
   bold?: boolean;
@@ -69,6 +71,7 @@ export function Txt({
 }) {
   return (
     <Text
+      testID={testID}
       selectable={selectable}
       style={[
         {
@@ -182,6 +185,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      testID={'action-' + (accessibilityLabel || label)}
       accessibilityLabel={accessibilityLabel || label}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
@@ -236,6 +240,7 @@ export function Input({
         {label}
       </Txt>
       <TextInput
+        testID={'input-' + label}
         autoCapitalize="none"
         autoCorrect={false}
         accessibilityLabel={label}

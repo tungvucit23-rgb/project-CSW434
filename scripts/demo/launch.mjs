@@ -90,10 +90,12 @@ async function check() {
   if(fails)throw Error(fails+' demo checks failed');
 }
 try {
-  if(action==='start') {
-    const metadata=JSON.parse(await readFile(resolve(output,'APK_METADATA.json'),'utf8'));
-    const apkBytes=await readFile(resolve(output,'DiChung-1.0.0-LDPlayer-Demo.apk'));
-    if(createHash('sha256').update(apkBytes).digest('hex')!==metadata.sha256)throw Error('Demo APK checksum mismatch. Re-run scripts/demo/package.mjs after building.');
+  if(action==='start' || action==='services') {
+    if(action==='start') {
+      const metadata=JSON.parse(await readFile(resolve(output,'APK_METADATA.json'),'utf8'));
+      const apkBytes=await readFile(resolve(output,'DiChung-1.0.0-LDPlayer-Demo.apk'));
+      if(createHash('sha256').update(apkBytes).digest('hex')!==metadata.sha256)throw Error('Demo APK checksum mismatch. Re-run scripts/demo/package.mjs after building.');
+    }
     let running=false;
     try{running=(await managed('/status')).ok;}catch{}
     if(!running) {
@@ -129,6 +131,8 @@ try {
       }
       if(!running)throw Error('Demo startup failed. Read artifacts/demo/runtime/services.log');
     }
+    // Presentation manages its dedicated instances; never start legacy instance 0 here.
+    if(action==='services') { console.log('SHARED DEMO SERVICES READY'); process.exit(0); }
     const device=await android();
     const apk=resolve(output,'DiChung-1.0.0-LDPlayer-Demo.apk');
     const meta=JSON.parse(await readFile(resolve(output,'APK_METADATA.json'),'utf8'));

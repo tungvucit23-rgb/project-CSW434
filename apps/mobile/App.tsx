@@ -277,6 +277,26 @@ export default function App() {
         );
     } else go(token ? "home" : "login");
   };
+  // Local presentation navigation only. Business writes still require visible UI actions
+  // and the usual API authorization; production builds never consume these links.
+  useEffect(() => {
+    if (Platform.OS === 'web' || productionBuild || process.env.EXPO_PUBLIC_PRESENTATION_DEMO !== 'true' || booting) return;
+    const open = (url: string | null) => {
+      if (!url?.startsWith('dichung-demo://screen/')) return;
+      try {
+        const parsed = new URL(url), name = parsed.pathname.slice(1) as RouteName;
+        if (!routeNames.includes(name) || (!token && name !== 'login')) return;
+        const group = parsed.searchParams.get('group');
+        if (group && token) { setDetail(null); setSelectedId(group); refresh(); }
+        setHistory([]);
+        setRoute({name, id: parsed.searchParams.get('id') || undefined});
+        scroll.current?.scrollTo({y:0,animated:false});
+      } catch { /* Ignore malformed presentation links. */ }
+    };
+    const subscription=Linking.addEventListener('url',({url})=>open(url));
+    void Linking.getInitialURL().then(open);
+    return ()=>subscription.remove();
+  },[token,booting,refresh]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const restore = () => {
@@ -546,7 +566,7 @@ export default function App() {
   return (
     <AppContext.Provider value={ctx}>
       <StatusBar style="dark" />
-      <SafeAreaView style={{ flex: 1, width: '100%', backgroundColor: C.bg, flexDirection: "row", paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight || 24 : 0, paddingBottom: Platform.OS === "android" ? 18 : 0 }}>
+      <SafeAreaView testID={'screen-' + route.name} style={{ flex: 1, width: '100%', backgroundColor: C.bg, flexDirection: "row", paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight || 24 : 0, paddingBottom: Platform.OS === "android" ? 18 : 0 }}>
         {token && desktop && !fullMapRoute(route.name) && <Sidebar />}
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, minWidth: 0, ...(fullMapRoute(route.name) ? { width: '100%' } : {}) }}>
           {token && !fullMapRoute(route.name) && (
@@ -2778,7 +2798,7 @@ function ProposalScreen() {
                 borderRadius: 12,
               }}
             >
-              <Txt size={29} bold color={C.green}>
+              <Txt testID={'vote-yes-' + plan.yesVotes} size={29} bold color={C.green}>
                 {plan.yesVotes}
               </Txt>
               <Txt size={12}>Đồng ý</Txt>
@@ -2791,7 +2811,7 @@ function ProposalScreen() {
                 borderRadius: 12,
               }}
             >
-              <Txt size={29} bold color={C.red}>
+              <Txt testID={'vote-no-' + plan.noVotes} size={29} bold color={C.red}>
                 {plan.noVotes}
               </Txt>
               <Txt size={12}>Từ chối</Txt>

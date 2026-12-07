@@ -120,3 +120,5 @@ npm.cmd run build:web
 Các kiểm tra đã thực hiện và giới hạn còn lại được ghi tại [báo cáo kiểm thử](docs/KIEM-THU.md). Chưa có API key thì chưa thể khẳng định đã gọi thành công LLM hoặc các nguồn cần khóa bằng tài khoản thực.
 
 Repository môn học: **project-CSW434**; tên ứng dụng: **Đi Chung**.
+
+Demo Studio: [kịch bản chính cho ba LDPlayer](docs/demo/THREE_DEVICE_SCRIPT.md) và [trạng thái kiểm chứng](docs/demo/PRESENTATION_STATUS.md). Chỉ chuẩn bị ba thiết bị theo phạm vi đã chốt.

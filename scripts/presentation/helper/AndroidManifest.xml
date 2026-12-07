@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.dichung.presentation.helper">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
+  <application android:label="DiChung Unicode UI Automation" android:allowBackup="false"/>
+  <instrumentation android:name="vn.dichung.presentation.helper.UnicodeInput" android:targetPackage="vn.dichung.presentation.helper" android:functionalTest="true"/>
+</manifest>
