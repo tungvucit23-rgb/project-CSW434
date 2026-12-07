@@ -107,6 +107,7 @@ def _environment(count):
  build=OUTPUT/'build-info.json'
  if not build.exists():raise RuntimeError('Run scripts/presentation/build-apk.ps1 to fingerprint a presentation-enabled APK')
  info=json.loads(build.read_text(encoding='utf-8-sig'))
+ if info.get('fingerprintVersion')!=2:raise RuntimeError('Rebuild the presentation APK with build-apk.ps1 to fingerprint all mobile source files')
  if hashlib.sha256(source.read_bytes()).hexdigest()!=info['sha256']:raise RuntimeError('APK differs from presentation build fingerprint')
  for file,digest in info['sourceHashes'].items():
   if hashlib.sha256((ROOT/file).read_bytes()).hexdigest()!=digest:raise RuntimeError('Presentation source changed; rebuild APK before preparing devices')

@@ -12,14 +12,16 @@ $env:ALLOW_HTTP_DEMO='true';$env:JAVA_HOME='C:/Program Files/Java/jdk-21';$env:P
 Push-Location (Join-Path $projectRoot 'apps/mobile/android')
 try{
  $buildLog=Join-Path $outputDir 'android-build.log'
- $buildCommand='gradlew.bat assembleRelease --no-daemon --max-workers=1 "-Dorg.gradle.jvmargs=-Xmx1024m" > "'+$buildLog+'" 2>&1'
+ $buildCommand='gradlew.bat :app:assembleRelease --no-daemon --max-workers=1 "-Dorg.gradle.jvmargs=-Xmx1024m" > "'+$buildLog+'" 2>&1'
  & $env:ComSpec /d /s /c $buildCommand
  if($LASTEXITCODE -ne 0){throw 'APK build failed; inspect android-build.log'}
 }finally{Pop-Location}
 $apk=Join-Path $projectRoot 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
 $sources=@('apps/mobile/App.tsx','apps/mobile/src/ui.tsx','apps/mobile/android/app/src/main/AndroidManifest.xml')
+$sources+=@(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'apps/mobile/src') -Recurse -File | ForEach-Object {$_.FullName.Substring($projectRoot.Length+1).Replace('\','/')})
+$sources=@($sources | Sort-Object -Unique)
 $hashes=@{};foreach($file in $sources){$hashes[$file]=(Get-FileHash -LiteralPath (Join-Path $projectRoot $file) -Algorithm SHA256).Hash.ToLower()}
-$info=@{profile='preview-local-presentation';presentationNavigation=$true;sha256=(Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLower();sourceHashes=$hashes;builtAt=(Get-Date).ToString('o')}
+$info=@{profile='preview-local-presentation';fingerprintVersion=2;presentationNavigation=$true;sha256=(Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLower();sourceHashes=$hashes;builtAt=(Get-Date).ToString('o')}
 $info | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $outputDir 'build-info.json')
 Copy-Item -LiteralPath $apk -Destination (Join-Path $outputDir 'DiChung-Presentation.apk') -Force
 Write-Output 'Presentation APK built and fingerprinted; no production credentials required.'
