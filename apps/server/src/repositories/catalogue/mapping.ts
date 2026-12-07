@@ -1,6 +1,7 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { placeView } from "../../places.js";
 import { dalatCatalog } from "../../dalat-catalog.js";
+import { vungtauCatalog } from "../../vungtau-catalog.js";
 import { isCatalogVisible } from "./rules.js";
 import type { CityRow, PlaceRow } from "./types.js";
 
@@ -10,9 +11,8 @@ import type { CityRow, PlaceRow } from "./types.js";
  * The document ID carries the record ID; `id` is not stored as a field.
  */
 export const SCHEMA_VERSION = 1;
-const geoById = new Map<string, (typeof dalatCatalog)[number]>(
-  dalatCatalog.map((p) => [p.id, p]),
-);
+const sourcedCatalog = [...dalatCatalog, ...vungtauCatalog];
+const geoById = new Map<string, (typeof sourcedCatalog)[number]>(sourcedCatalog.map((p) => [p.id, p]));
 const ts = (iso: string | null | undefined) =>
   iso ? Timestamp.fromDate(new Date(iso)) : null;
 

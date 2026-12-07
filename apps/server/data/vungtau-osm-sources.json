@@ -1,0 +1,720 @@
+{
+  "licence": "OpenStreetMap contributors, ODbL 1.0",
+  "licenceUrl": "https://www.openstreetmap.org/copyright",
+  "retrieval": "One-time named Nominatim lookups, cached and manually matched. Unmatched results excluded.",
+  "records": [
+    {
+      "id": "vungtau-01",
+      "name": "Bãi Sau",
+      "category": "Biển",
+      "environment": "OUTDOOR",
+      "query": "Bãi Sau, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:39.462Z",
+      "results": [
+        {
+          "place_id": 259959914,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 234800751,
+          "lat": "10.3426751",
+          "lon": "107.0959866",
+          "category": "natural",
+          "type": "beach",
+          "place_rank": 22,
+          "importance": 0.10670166857404438,
+          "addresstype": "beach",
+          "name": "Bãi Sau",
+          "display_name": "Bãi Sau, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3272980",
+            "10.3577838",
+            "107.0880138",
+            "107.1084386"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-02",
+      "name": "Bãi Trước",
+      "category": "Biển",
+      "environment": "OUTDOOR",
+      "query": "Bãi Trước, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:41.308Z",
+      "results": [
+        {
+          "place_id": 259365953,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 220821647,
+          "lat": "10.3439165",
+          "lon": "107.0740738",
+          "category": "natural",
+          "type": "beach",
+          "place_rank": 22,
+          "importance": 0.11734328469919902,
+          "addresstype": "beach",
+          "name": "Bãi Trước",
+          "display_name": "Bãi Trước, Phường Vũng Tàu, Thành phố Hồ Chí Minh, Việt Nam",
+          "boundingbox": [
+            "10.3421177",
+            "10.3455526",
+            "107.0734203",
+            "107.0743040"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-04",
+      "name": "Bảo tàng Vũ khí cổ Robert Taylor",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Bảo tàng Vũ khí cổ Robert Taylor, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:45.140Z",
+      "results": [
+        {
+          "place_id": 259998546,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 5606336362,
+          "lat": "10.3511342",
+          "lon": "107.0748000",
+          "category": "tourism",
+          "type": "museum",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "tourism",
+          "name": "Bảo tàng Vũ khí cổ Robert Taylor",
+          "display_name": "Bảo tàng Vũ khí cổ Robert Taylor, Trần Hưng Đạo, Khu phố 19, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3510842",
+            "10.3511842",
+            "107.0747500",
+            "107.0748500"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-05",
+      "name": "Mũi Nghinh Phong",
+      "category": "Thiên nhiên",
+      "environment": "OUTDOOR",
+      "query": "Mũi Nghinh Phong, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:46.614Z",
+      "results": [
+        {
+          "place_id": 259186497,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 2435353682,
+          "lat": "10.3204661",
+          "lon": "107.0837210",
+          "category": "natural",
+          "type": "cape",
+          "place_rank": 22,
+          "importance": 0.10672333791103988,
+          "addresstype": "cape",
+          "name": "Mũi Nghinh Phong",
+          "display_name": "Mũi Nghinh Phong, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78225, Việt Nam",
+          "boundingbox": [
+            "10.3204161",
+            "10.3205161",
+            "107.0836710",
+            "107.0837710"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-06",
+      "name": "Bạch Dinh",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Bạch Dinh, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:48.518Z",
+      "results": [
+        {
+          "place_id": 423439834,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 220753354,
+          "lat": "10.3507372",
+          "lon": "107.0686418",
+          "category": "tourism",
+          "type": "attraction",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "tourism",
+          "name": "Bạch Dinh",
+          "display_name": "Bạch Dinh, 4, Trần Phú, Bãi Dâu, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3505969",
+            "10.3508692",
+            "107.0684814",
+            "107.0688021"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-07",
+      "name": "Hải đăng Vũng Tàu",
+      "category": "Tham quan",
+      "environment": "OUTDOOR",
+      "query": "Hải đăng Vũng Tàu, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:49.722Z",
+      "results": [
+        {
+          "place_id": 261742058,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 229301316,
+          "lat": "10.3341077",
+          "lon": "107.0776554",
+          "category": "man_made",
+          "type": "lighthouse",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "man_made",
+          "name": "Hải đăng Vũng Tàu",
+          "display_name": "Hải đăng Vũng Tàu, Hải Đăng, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3340751",
+            "10.3341456",
+            "107.0776198",
+            "107.0776913"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-08",
+      "name": "Nhà thờ Vũng Tàu",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Nhà thờ Vũng Tàu, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:51.210Z",
+      "results": [
+        {
+          "place_id": 260091710,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 791795169,
+          "lat": "10.3461245",
+          "lon": "107.0773629",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Nhà thờ Vũng Tàu",
+          "display_name": "Nhà thờ Vũng Tàu, 6, Thống Nhất, Bãi Trước, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3459498",
+            "10.3462891",
+            "107.0771422",
+            "107.0775870"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-09",
+      "name": "Tượng Chúa Kitô Vua",
+      "category": "Tham quan",
+      "environment": "OUTDOOR",
+      "query": "Tượng Chúa Kitô Vua, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:52.688Z",
+      "results": [
+        {
+          "place_id": 258886240,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 235008112,
+          "lat": "10.3265017",
+          "lon": "107.0845208",
+          "category": "man_made",
+          "type": "tower",
+          "place_rank": 30,
+          "importance": 0.2636224323479305,
+          "addresstype": "man_made",
+          "name": "Tượng Chúa Kitô Vua",
+          "display_name": "Tượng Chúa Kitô Vua, Hẻm 222 Phan Chu Trinh, Khu phố 2, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78225, Việt Nam",
+          "boundingbox": [
+            "10.3264677",
+            "10.3265347",
+            "107.0844846",
+            "107.0845568"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-10",
+      "name": "Đồi Con Heo",
+      "category": "Thiên nhiên",
+      "environment": "OUTDOOR",
+      "query": "Đồi Con Heo, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:54.172Z",
+      "results": [
+        {
+          "place_id": 258664456,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 7388209955,
+          "lat": "10.3277263",
+          "lon": "107.0864233",
+          "category": "place",
+          "type": "locality",
+          "place_rank": 25,
+          "importance": 0.0667233379110399,
+          "addresstype": "locality",
+          "name": "Đồi Con Heo",
+          "display_name": "Đồi Con Heo, Khu phố 2, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3177263",
+            "10.3377263",
+            "107.0764233",
+            "107.0964233"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-11",
+      "name": "Hòn Bà",
+      "category": "Văn hóa",
+      "environment": "OUTDOOR",
+      "query": "Hòn Bà, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:55.684Z",
+      "results": [
+        {
+          "place_id": 259669362,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 121194575,
+          "lat": "10.3238724",
+          "lon": "107.0892665",
+          "category": "place",
+          "type": "islet",
+          "place_rank": 20,
+          "importance": 0.18929199030239088,
+          "addresstype": "islet",
+          "name": "Hòn Bà",
+          "display_name": "Hòn Bà, Phường Vũng Tàu, Thành phố Hồ Chí Minh, Việt Nam",
+          "boundingbox": [
+            "10.3233776",
+            "10.3243634",
+            "107.0887231",
+            "107.0898906"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-12",
+      "name": "Bãi Dứa",
+      "category": "Biển",
+      "environment": "OUTDOOR",
+      "query": "Bãi Dứa, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:57.161Z",
+      "results": [
+        {
+          "place_id": 260096306,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 222906164,
+          "lat": "10.3275235",
+          "lon": "107.0803270",
+          "category": "natural",
+          "type": "beach",
+          "place_rank": 22,
+          "importance": 0.10672333791103988,
+          "addresstype": "beach",
+          "name": "Bãi Dứa",
+          "display_name": "Bãi Dứa, Phường Vũng Tàu, Thành phố Hồ Chí Minh, Việt Nam",
+          "boundingbox": [
+            "10.3269594",
+            "10.3281082",
+            "107.0794730",
+            "107.0808452"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-13",
+      "name": "Bãi Dâu",
+      "category": "Biển",
+      "environment": "OUTDOOR",
+      "query": "Bãi Dâu, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:40:58.617Z",
+      "results": [
+        {
+          "place_id": 259210826,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 895756059,
+          "lat": "10.3685502",
+          "lon": "107.0618188",
+          "category": "natural",
+          "type": "beach",
+          "place_rank": 22,
+          "importance": 0.10670166857404438,
+          "addresstype": "beach",
+          "name": "Bãi Dâu",
+          "display_name": "Bãi Dâu, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78223, Việt Nam",
+          "boundingbox": [
+            "10.3676242",
+            "10.3694954",
+            "107.0605448",
+            "107.0625108"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-15",
+      "name": "Núi Lớn",
+      "category": "Thiên nhiên",
+      "environment": "OUTDOOR",
+      "query": "Núi Lớn, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:01.652Z",
+      "results": [
+        {
+          "place_id": 258849389,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 2446771483,
+          "lat": "10.3551064",
+          "lon": "107.0687747",
+          "category": "aerialway",
+          "type": "station",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "aerialway",
+          "name": "Núi Lớn",
+          "display_name": "Núi Lớn, Vi Ba, Khu phố 17, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78860, Việt Nam",
+          "boundingbox": [
+            "10.3550564",
+            "10.3551564",
+            "107.0687247",
+            "107.0688247"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-17",
+      "name": "Thích Ca Phật Đài",
+      "category": "Văn hóa",
+      "environment": "OUTDOOR",
+      "query": "Thích Ca Phật Đài, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:05.375Z",
+      "results": [
+        {
+          "place_id": 258990054,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 1276258153,
+          "lat": "10.3746285",
+          "lon": "107.0705354",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Thích ca Phật Đài",
+          "display_name": "Thích ca Phật Đài, Trần Phú, Bãi Dâu, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 76666, Việt Nam",
+          "boundingbox": [
+            "10.3745785",
+            "10.3746785",
+            "107.0704854",
+            "107.0705854"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-18",
+      "name": "Niết Bàn Tịnh Xá",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Niết Bàn Tịnh Xá, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:07.207Z",
+      "results": [
+        {
+          "place_id": 259046514,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 259518443,
+          "lat": "10.3306105",
+          "lon": "107.0767970",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.14389741120638372,
+          "addresstype": "amenity",
+          "name": "Niết Bàn Tịnh Xá",
+          "display_name": "Niết Bàn Tịnh Xá, 66/7, Hạ Long, Bãi Dứa, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78225, Việt Nam",
+          "boundingbox": [
+            "10.3304134",
+            "10.3308493",
+            "107.0765425",
+            "107.0770547"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-19",
+      "name": "Linh Sơn Cổ Tự",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Linh Sơn Cổ Tự, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:09.071Z",
+      "results": [
+        {
+          "place_id": 258617663,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 580493816,
+          "lat": "10.3389426",
+          "lon": "107.0837143",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Chùa Linh Sơn",
+          "display_name": "Chùa Linh Sơn, Hoàng Hoa Thám, Khu phố 9, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78207, Việt Nam",
+          "boundingbox": [
+            "10.3383924",
+            "10.3395587",
+            "107.0833540",
+            "107.0841104"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-21",
+      "name": "Miếu Hòn Bà",
+      "category": "Văn hóa",
+      "environment": "OUTDOOR",
+      "query": "Miếu Hòn Bà, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:12.901Z",
+      "results": [
+        {
+          "place_id": 258828718,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 221906193,
+          "lat": "10.3239261",
+          "lon": "107.0892314",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Miếu Hòn Bà",
+          "display_name": "Miếu Hòn Bà, Đường ra Hòn Bà, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78225, Việt Nam",
+          "boundingbox": [
+            "10.3238583",
+            "10.3240010",
+            "107.0891310",
+            "107.0893445"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-22",
+      "name": "Chùa Quan Âm Nam Hải",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Chùa Quan Âm Nam Hải, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:14.393Z",
+      "results": [
+        {
+          "place_id": 259748868,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 235149406,
+          "lat": "10.3316965",
+          "lon": "107.0741340",
+          "category": "amenity",
+          "type": "place_of_worship",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Chùa Quan Âm Nam Hải",
+          "display_name": "Chùa Quan Âm Nam Hải, 112, Hạ Long, Bãi Dứa, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78225, Việt Nam",
+          "boundingbox": [
+            "10.3312940",
+            "10.3319677",
+            "107.0737591",
+            "107.0744851"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-23",
+      "name": "Công viên Bãi Trước",
+      "category": "Thiên nhiên",
+      "environment": "OUTDOOR",
+      "query": "Công viên Bãi Trước, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:16.211Z",
+      "results": [
+        {
+          "place_id": 261557166,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 220617822,
+          "lat": "10.3439497",
+          "lon": "107.0744436",
+          "category": "leisure",
+          "type": "park",
+          "place_rank": 24,
+          "importance": 0.08005667124437321,
+          "addresstype": "park",
+          "name": "Công viên Bãi Trước",
+          "display_name": "Công viên Bãi Trước, 38, Phường Vũng Tàu, Thành phố Hồ Chí Minh, Việt Nam",
+          "boundingbox": [
+            "10.3416835",
+            "10.3460496",
+            "107.0735775",
+            "107.0748938"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-24",
+      "name": "Công viên Thỏ Trắng",
+      "category": "Tham quan",
+      "environment": "OUTDOOR",
+      "query": "Công viên Thỏ Trắng, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:17.709Z",
+      "results": [
+        {
+          "place_id": 259513347,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 259375905,
+          "lat": "10.3519552",
+          "lon": "107.1009629",
+          "category": "tourism",
+          "type": "theme_park",
+          "place_rank": 30,
+          "importance": 0.00003500190737769158,
+          "addresstype": "tourism",
+          "name": "Công viên Thỏ Trắng",
+          "display_name": "Công viên Thỏ Trắng, Thùy Vân, Khu phố 13, Phường Tam Thắng, Thành phố Hồ Chí Minh, 76666, Việt Nam",
+          "boundingbox": [
+            "10.3515128",
+            "10.3523415",
+            "107.1004710",
+            "107.1014452"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-29",
+      "name": "Chợ Vũng Tàu",
+      "category": "Ẩm thực",
+      "environment": "INDOOR",
+      "query": "Chợ Vũng Tàu, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:26.176Z",
+      "results": [
+        {
+          "place_id": 258653584,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 215166910,
+          "lat": "10.3481159",
+          "lon": "107.0858800",
+          "category": "amenity",
+          "type": "marketplace",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Chợ Vũng Tàu",
+          "display_name": "Chợ Vũng Tàu, Hẻm 104 Xô Viết Nghệ Tĩnh, Khu phố 14, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78207, Việt Nam",
+          "boundingbox": [
+            "10.3473726",
+            "10.3490538",
+            "107.0851118",
+            "107.0867346"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-30",
+      "name": "Chợ Xóm Lưới",
+      "category": "Ẩm thực",
+      "environment": "INDOOR",
+      "query": "Chợ Xóm Lưới, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:27.999Z",
+      "results": [
+        {
+          "place_id": 255977100,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "node",
+          "osm_id": 2649575440,
+          "lat": "10.3414775",
+          "lon": "107.0760829",
+          "category": "amenity",
+          "type": "marketplace",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "amenity",
+          "name": "Chợ Xóm Lưới",
+          "display_name": "Chợ Xóm Lưới, Nguyễn Công Trứ, Xóm Lưới, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78207, Việt Nam",
+          "boundingbox": [
+            "10.3414275",
+            "10.3415275",
+            "107.0760329",
+            "107.0761329"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vungtau-31",
+      "name": "Nhà truyền thống cách mạng Vũng Tàu",
+      "category": "Văn hóa",
+      "environment": "INDOOR",
+      "query": "Nhà truyền thống cách mạng Vũng Tàu, Vũng Tàu, Việt Nam",
+      "retrievedAt": "2026-12-07T03:41:29.507Z",
+      "results": [
+        {
+          "place_id": 255932453,
+          "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+          "osm_type": "way",
+          "osm_id": 119008640,
+          "lat": "10.3479921",
+          "lon": "107.0730728",
+          "category": "building",
+          "type": "yes",
+          "place_rank": 30,
+          "importance": 0.00005667124437319017,
+          "addresstype": "building",
+          "name": "Nhà Truyền thống Cách Mạng",
+          "display_name": "Nhà Truyền thống Cách Mạng, 1, Trương Vĩnh Ký, Khu phố 17, Phường Vũng Tàu, Thành phố Hồ Chí Minh, 78207, Việt Nam",
+          "boundingbox": [
+            "10.3478572",
+            "10.3481269",
+            "107.0729320",
+            "107.0732137"
+          ]
+        }
+      ]
+    }
+  ]
+}

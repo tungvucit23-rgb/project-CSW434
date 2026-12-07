@@ -63,7 +63,7 @@ export default function RecommendationStudio({ visible, city, cities, places, to
       <View role="dialog" aria-modal accessibilityLabel="Find My Perfect Trip" style={{ backgroundColor: C.bg, borderRadius: 24, maxWidth: 760, width: '100%', maxHeight: '96%', alignSelf: 'center', padding: 18, gap: 10 }}>
         <Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Txt bold size={22}>Find My Perfect Trip</Txt><Txt size={12} color={C.muted}>Gợi ý điểm đến riêng, độc lập với tạo lịch trình.</Txt></View><Button label="Đóng gợi ý" variant="ghost" onPress={onClose} /></Row>
         {!!error && <Notice warning>{error}</Notice>}
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 12 }}>
+        <ScrollView key={step} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 12 }}>
           {dataSource === 'mock' && <Notice warning>DEMO · Gợi ý và thời tiết mô phỏng để kiểm tra giao diện. Không phải đầu ra AI thật.</Notice>}
           {step === 'setup' ? <>
             <Txt bold>Điểm đến</Txt><Row style={{ flexWrap: 'wrap' }}>{cities.map(c => <Button key={c.id} label={c.name} variant={c.id === city.id ? 'primary' : 'secondary'} onPress={() => c.id !== city.id && onCity(c.id)} />)}</Row>

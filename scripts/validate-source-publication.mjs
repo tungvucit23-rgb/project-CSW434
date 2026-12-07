@@ -55,7 +55,7 @@ for (const path of paths) {
     else links.push({ path, target });
   }
 }
-const skip = new Set(['node_modules', 'artifacts', '.expo', '.gradle', '.cxx', '.data', 'build', 'dist', 'dist-android', 'dist-android-phase3']);
+const skip = new Set(['node_modules', 'artifacts', '.expo', '.gradle', '.cxx', '.data', '__pycache__', 'build', 'dist', 'dist-android', 'dist-android-phase3']);
 async function findNested(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name === '.git') { if (dir !== root) nestedRepositories.push(relative(root, resolve(dir, entry.name))); continue; }

@@ -20,7 +20,7 @@ let pending: { user: object; force: boolean; result: Promise<string> } | undefin
 function client() {
   if (auth) return auth;
   if (!firebaseConfigured) throw Error('Thiếu cấu hình Firebase trên ứng dụng.');
-  let persistence: Persistence = inMemoryPersistence;
+  let persistence: Persistence = Platform.OS === 'web' ? authSdk.indexedDBLocalPersistence : inMemoryPersistence;
   if (Platform.OS !== 'web') {
     // The React Native export is selected by Metro. SecureStore keys cannot include colons.
     const sdk = authSdk as typeof authSdk & { getReactNativePersistence(store: object): Persistence };

@@ -1,5 +1,7 @@
 # Final Release Sprint ngày 07/12/2026
 
+Mục tiêu hiện tại chuyển sang [demo local LDPlayer](../demo/DEMO_TEST_REPORT.md) cho ngày 08/12/2026. Phần bên dưới ghi lại kết quả đánh giá production của sprint trước.
+
 **NOT READY cho production.** Các thay đổi audit và sprint được giữ trên branch release/final-sprint. Bản PREVIEW dùng API/Firebase Emulator trên máy phát triển và debug signing.
 
 ## Nghiệp vụ

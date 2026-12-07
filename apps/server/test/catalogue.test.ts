@@ -11,6 +11,7 @@ const { cityDocToRow, cityRowToDoc, placeDocToRow, placeRowToDoc } = await impor
   "../src/repositories/catalogue/mapping.js"
 );
 const { placeView } = await import("../src/places.js");
+const { vungtauCatalog } = await import("../src/vungtau-catalog.js");
 const { validateFirebaseSettings } = await import("../src/firebase/admin.js");
 
 let cities: any[] = [];
@@ -43,7 +44,15 @@ test("Firestore documents keep provenance and visibility (95+40 rows, 80 visible
   assert.equal(lake.geographyVerified, true);
   assert.equal(lake.sourceId, "relation/2390139");
   assert.equal(lake.visitorInfo.entranceFeeVnd, null);
-  for (const d of docs.filter((d) => d.cityId === "vungtau")) assert.equal(d.geographyVerified, false);
+  const verifiedVungtau = new Set(vungtauCatalog.map((p) => p.id));
+  assert.equal(verifiedVungtau.size, 23);
+  for (const d of docs.filter((d) => d.cityId === "vungtau")) {
+    assert.equal(d.geographyVerified, verifiedVungtau.has(d.id), d.id);
+    if (verifiedVungtau.has(d.id)) {
+      assert.ok(d.sourceId && d.sourceUrl, d.id);
+      assert.equal(d.visitorInfo.entranceFeeVnd, null);
+    }
+  }
   for (const d of docs) for (const [k, v] of Object.entries(d)) assert.notEqual(v, undefined, `${d.id}.${k}`);
 });
 

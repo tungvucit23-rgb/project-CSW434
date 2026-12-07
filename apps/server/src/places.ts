@@ -1,5 +1,7 @@
 import { dalatCatalog } from './dalat-catalog.js';
-const geoById = new Map<string, (typeof dalatCatalog)[number]>(dalatCatalog.map(p => [p.id, p]));
+import { vungtauCatalog } from './vungtau-catalog.js';
+const sourcedCatalog = [...dalatCatalog, ...vungtauCatalog];
+const geoById = new Map<string, (typeof sourcedCatalog)[number]>(sourcedCatalog.map(p => [p.id, p]));
 export function placeView(p: any) {
   const geo = geoById.get(p.id);
   const matched = geo && p.city_id === geo.cityId && Math.abs(p.latitude - geo.latitude) < 1e-7 && Math.abs(p.longitude - geo.longitude) < 1e-7;

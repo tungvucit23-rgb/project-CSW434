@@ -1,5 +1,9 @@
 # Đi Chung
 
+## Demo LDPlayer ngày 08/12/2026
+
+Chạy [START_DEMO.bat](START_DEMO.bat) để mở hệ thống local. Đọc [hướng dẫn trình diễn](docs/demo/DEMO_GUIDE.md), [tài khoản demo](docs/demo/DEMO_ACCOUNTS.md) và [kết quả nghiệm thu](docs/demo/DEMO_TEST_REPORT.md). Bộ đóng gói được tạo trong artifacts/demo, gồm APK và bốn script START/STOP/CHECK/RESET.
+
 Source của nhóm: [project-CSW434](https://github.com/tungvucit23-rgb/project-CSW434). Bắt đầu từ [bàn giao kỹ thuật](docs/team/README.md), [cài máy theo vai trò](docs/team/TEAM_SETUP.md) và [hướng dẫn Git](docs/team/GIT_WORKFLOW.md).
 
 ```powershell

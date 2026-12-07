@@ -1,6 +1,7 @@
 import { db, one } from "./db.js";
 import { config } from "./config.js";
 import { dalatCatalog } from "./dalat-catalog.js";
+import { vungtauCatalog } from "./vungtau-catalog.js";
 import {
   atHour,
   hashPassword,
@@ -153,14 +154,14 @@ export async function seed() {
   }
   // Idempotent catalogue correction. Keep original IDs and every referencing row.
   // Never overwrite an operator-maintained production record with a seed update.
-  for (const place of dalatCatalog) {
+  for (const place of [...dalatCatalog,...vungtauCatalog]) {
     await db.query(
       `INSERT INTO places(id,city_id,name,category,environment,latitude,longitude,price_vnd,duration_min,open_hour,close_hour,image_url,description,data_quality)
-       VALUES($1,'dalat',$2,$3,$4,$5,$6,0,60,8,20,'',$7,$8)
+       VALUES($1,$2,$3,$4,$5,$6,$7,0,60,8,20,'',$8,$9)
        ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,category=EXCLUDED.category,environment=EXCLUDED.environment,
        latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,image_url=EXCLUDED.image_url,description=EXCLUDED.description,data_quality=EXCLUDED.data_quality
        WHERE places.data_quality LIKE 'THAM KHẢO:%' OR places.data_quality LIKE 'OSM:%'`,
-      [place.id, place.name, place.category, place.environment, place.latitude, place.longitude, place.description,
+      [place.id, place.cityId, place.name, place.category, place.environment, place.latitude, place.longitude, place.description,
        `OSM: ${place.sourceUrl} · ${place.sourceTimestamp}. ${place.coordinateKind === 'OSM_NODE' ? 'Tọa độ điểm OSM' : 'Tâm hình học OSM; không phải cổng vào'}. Chưa xác minh thực địa hoặc tình trạng hoạt động. Trong/ngoài trời ước tính. Giá, giờ và thời lượng trong trường API cũ là giả định lập lịch, không phải thông tin du lịch; dùng visitorInfo cho dữ kiện.`],
     );
   }
