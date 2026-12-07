@@ -1,40 +1,53 @@
-# Đi Chung trên LDPlayer
+# Đi Chung — mở demo ba máy
 
-AI thật được cấu hình riêng trong apps/server/.env.ai.local; không đặt key trong Android. Xem [cấu hình và nghiệm thu AI](../team/REAL_AI_SETUP.md). Khi provider lỗi/quota hoặc output không đạt kiểm định, màn hình hiển thị RULE_BASED; đây không phải kết quả AI thật. Chỉ trưởng nhóm chạy scene Planner, thành viên chờ proposal và biểu quyết.
+Giữ thư mục dự án tại `D:\CSW 437\PROJECT`. Bộ chạy nằm trong `artifacts/demo-presentation/`; đây là dữ liệu cục bộ được tạo bởi script, không phải file bí mật để đưa lên GitHub. Source điều khiển nằm ở [scripts/presentation](../../scripts/presentation/).
 
-Chạy START_DEMO.bat ở root hoặc artifacts/demo. Giữ cửa sổ đến khi xuất hiện DEMO STARTED. Script kiểm tra Node, Java, Firebase CLI, dependencies và APK trước khi chạy. Dùng [tài khoản demo](DEMO_ACCOUNTS.md) để đăng nhập. [Kết quả nghiệm thu](DEMO_TEST_REPORT.md) ghi phạm vi đã kiểm tra trên LDPlayer và browser.
+## Trước giờ trình bày
 
-Backend ở http://127.0.0.1:4020, Auth Emulator 19420, Firestore 18420. LDPlayer dùng ADB reverse cho API và Auth. Socket.IO dùng cùng API origin. Script chọn instance LDPLAYER_INDEX, mặc định 0. Có thể đặt LDPLAYER_HOME nếu LDPlayer nằm ngoài vị trí tự phát hiện.
+1. Cắm sạc, giữ kết nối Internet để gọi AI thật. Đóng bớt ứng dụng không dùng; bộ demo không tự đóng IDE hoặc tiến trình Java của bạn.
+2. Chạy `artifacts\demo-presentation\PREPARE_PRESENTATION.bat`. Chờ đủ ba LDPlayer, Express, Firebase Auth và Firestore sẵn sàng. Không mở thêm instance 4–5.
+3. Chạy `CHECK_PRESENTATION.bat`. Kiểm tra cả ba ADB phản hồi và Firestore sẵn sàng. Health PASS chưa có nghĩa là rehearsal PASS.
+4. Nếu dashboard đang ở lượt đã hoàn thành hoặc có dữ liệu cũ, bấm **Reset Demo**, nhập `RESET`, chờ **READY**. Reset lưu checkpoint/snapshot rồi tạo mã lượt mới; giữ nguyên mọi nhóm và lịch trình cũ.
+5. Giữ **Presenter** làm chế độ mặc định. Bấm **Start** để thực hiện scene 01. Sau mỗi scene hoàn thành, giải thích kết quả rồi bấm **Next Scene**. Đọc [SPEAKER_CUES.md](SPEAKER_CUES.md).
 
-Mở http://127.0.0.1:8086 trên Edge để đăng nhập tài khoản thứ hai. Dùng hai client độc lập để trình bày wishlist, comment, biểu quyết và đồng bộ. Browser tải bundle tĩnh, APK có bundle riêng. Cả hai dùng API và Firestore Emulator.
+Lệnh chuẩn bị chính xác từ PowerShell:
 
-## Hành trình trình diễn
+```powershell
+Set-Location 'D:\CSW 437\PROJECT'
+& '.\artifacts\demo-presentation\PREPARE_PRESENTATION.bat'
+```
 
-1. Đăng nhập trưởng nhóm, mở Đà Lạt, tìm điểm, chọn marker và xem chi tiết.
-2. Mở Find My Perfect Trip, chọn ngày/giờ/ngân sách/sở thích và tạo gợi ý RULE_BASED.
-3. Mở lịch cá nhân, tạo thủ công hoặc tự động, thêm/bỏ điểm, đổi thứ tự/thời gian, lưu rồi mở lại.
-4. Tạo nhóm hoặc mở Demo Đà Lạt mới. Mời member@dichung.demo. Tài khoản B nhận lời mời trong Chuyến đi.
-5. Thêm wishlist và comment. Quan sát client thứ hai cập nhật. Tạo hai phương án, mở biểu quyết, dùng hai tài khoản bỏ YES.
-6. Kiểm tra lịch chính thức và thông báo. Chạy kiểm tra thời tiết DEMO để mô phỏng cảnh báo mưa có nhãn.
-7. Chuyển trưởng nhóm trước khi rời. Xóa thành viên hoặc giải tán nhóm với xác nhận.
-8. Đóng/mở app, kiểm tra phiên và lịch đã lưu.
+Nếu cần tạo lại các launcher từ source:
 
-Weather DEMO là dữ liệu mô phỏng. Thiếu nguồn live hiển thị UNKNOWN/MISSING. RULE_BASED được hiển thị khi không cấu hình AI provider. In-app notifications được dùng trong demo.
+```powershell
+python scripts/presentation/package.py
+python scripts/presentation/prepare.py --count 3
+```
 
-Catalogue hiển thị 80 điểm Đà Lạt và 40 điểm Vũng Tàu. Vũng Tàu có 23 điểm đã đối chiếu tọa độ OpenStreetMap để hiện marker và gợi ý; 17 điểm còn lại chỉ có trong danh sách. Giá vé, giờ mở cửa và lối vào chưa xác minh được ghi rõ trên giao diện. Dùng Đà Lạt cho hành trình trình diễn chính.
+Máy cần Python 3, Node.js, JDK 21, dependencies đã cài và LDPlayer 9. APK trình diễn đã build cần khớp fingerprint source. Khi source mobile thay đổi, chạy `scripts/presentation/build-apk.ps1` trước Prepare.
 
-## Dừng và chạy lại
+## Trong lúc trình bày
 
-Chạy STOP_DEMO.bat sau khi các thao tác đã lưu xong. Script đóng ứng dụng Đi Chung, export dữ liệu rồi dừng backend và emulator do bộ công cụ quản lý. START_DEMO nhập lại snapshot mới nhất. Các snapshot ở artifacts/demo/runtime/exports, giữ ngoài Git. CHECK_DEMO kiểm tra từng dịch vụ và Socket.IO.
+Ba phiên đăng nhập độc lập: Minh Anh / `presentation-owner`, Hoàng Nam / `presentation-member-a`, Thảo Vy / `presentation-member-b`. Tài khoản fixture cục bộ nằm trong `DEMO_ACCOUNTS.md` của bộ chạy.
 
-Sau khi dừng cả Firebase Auth Emulator và khởi động lại, ứng dụng có thể yêu cầu đăng nhập lại. Tài khoản và dữ liệu đã lưu được khôi phục. Đóng/mở riêng ứng dụng khi backend đang chạy giữ được phiên đăng nhập.
+Mục tiêu 7 phút, tối đa khuyến nghị 8 phút. Scene chỉ chuyển khi kiểm chứng nghiệp vụ xong; Full Auto giảm phần chờ nếu thao tác đã lâu. Thời gian provider và thiết bị vẫn có thể thay đổi. Presenter có thêm thời gian do bạn chủ động dừng giải thích.
 
-Phương án biểu quyết có hạn 30 phút. Khi trình diễn ngày hôm sau, tạo phương án mới bằng Tạo lịch thông minh rồi biểu quyết trên phương án vừa tạo. Các phương án cũ được giữ trong lịch sử.
+Chỉ owner gọi Discovery/Planner. Nguồn hiển thị đúng `GEMINI`, `OPENAI` hoặc `RULE_BASED`. Chỉ nghiệm thu `REAL_AI_VERIFIED` khi Discovery có audit model hợp lệ, địa điểm từ output hiện trên Android và các proposal Planner dùng kết quả LLM đã validation. Nếu fallback, scene 05 ghi `FALLBACK`, log `AI_PROVIDER_FAILED`, trạng thái `REAL_AI_BLOCKED`; workflow tiếp tục nhưng không được nhận đủ rubric AI.
 
-Khi dùng nhóm mẫu có ngày đi cũ, trưởng nhóm mở Trợ lý lập lịch, sửa Ngày cho lịch trình thành 2026-12-08 và bấm Lưu thiết lập chuyến đi trước khi tạo phương án. Demo Đà Lạt mới đã chuẩn bị ngày 2026-12-08. Ứng dụng giữ dữ liệu đã lưu khi khởi động, không tự đổi ngày hoặc thay lịch chính thức.
+Scene 06 giữ owner chưa vote: 1 YES, 1 NO, 1 pending. Scene 07 owner YES để backend tự duyệt 2/3. Scene 08 là mưa **DEMO**; phương án thay đổi vẫn chờ biểu quyết, không ghi đè lịch đã duyệt. Scene 09 đóng/mở app Member A và đọc lại lịch cá nhân revision 2.
 
-RESET_DEMO yêu cầu nhập RESET, lưu snapshot hiện tại rồi chuyển lần khởi động kế tiếp sang seed mới. Các snapshot cũ vẫn giữ để khôi phục. Không xóa dữ liệu LDPlayer hay các project Firebase khác.
+## Dừng và phục hồi
 
-Máy cần Node 22+, dependencies npm ci, JDK 21, Firebase CLI trong node_modules hoặc npm cache, LDPlayer 9 và quyền ADB. Java có thể chọn qua DEMO_JAVA_HOME. Firebase CLI có thể cài bằng npm install --save-dev firebase-tools khi chuẩn bị máy. Lần chạy đầu cần tải emulator nếu máy chưa có cache.
+- **Pause/Resume**: ngăn thao tác mới; thao tác đã gửi vẫn có thể commit.
+- **Emergency Stop** hoặc `STOP_PRESENTATION.bat`: dừng automation, giữ backend, dữ liệu và ba app đang mở.
+- **Retry**: đọc dữ liệu đã commit trước khi gửi lại. Không bấm liên tiếp nút tạo nhóm, tạo lịch hoặc bỏ phiếu.
+- **Skip**: ghi `SKIPPED`, không phải PASS.
+- Mất controller: mở lại bằng `python scripts/presentation/command.py dashboard`; checkpoint giữ scene, group/proposal IDs và các thao tác đã commit. Kiểm tra trạng thái trước Resume/Next/Retry.
+- Một máy lỗi: dừng automation, kiểm tra `devices.json`, dùng `python scripts/presentation/recover.py --index N` cho đúng instance rồi Prepare. Không reset Firebase toàn cục.
+- Chỉ dùng Reset sau khi đã dừng worker. Bản kiểm thử an toàn nằm trong `reset-safety-runtime.json`; Reset thực tế đã được thử trên bản sao dữ liệu trước bàn giao.
 
-Log dịch vụ ở artifacts/demo/runtime/services.log. Nếu khởi động lỗi, đọc dòng FAIL và log trước khi thử lại. Tránh đóng máy khi STOP chưa hoàn tất export.
+Sau scene 10, giữ nguyên ba app. Không tắt stack trước khi snapshot hoàn tất. `DEMO_REHEARSAL_REPORT.md`, `rehearsal-latest.json`, `captures/`, `execution.jsonl` và `metrics.json` chứa bằng chứng thực tế. Chỉ ảnh Android thật được dùng làm bằng chứng; ảnh dashboard là checkpoint, không phải video trực tiếp.
+
+Độ trễ ghi nhận là từ tap native đến khi UI owner quan sát thấy thay đổi, gồm thời gian ADB polling và đối chiếu REST; không coi là độ trễ mạng Socket.io thuần. Firebase Performance Monitoring chưa được nghiệm thu và không được thay thế bằng các số đo này.
+
+API key chỉ nằm trong `apps/server/.env.ai.local`, không gửi vào APK hoặc bộ demo. Hệ thống dùng Firebase Emulator cục bộ; không có tuyên bố triển khai production.

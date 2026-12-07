@@ -17,7 +17,7 @@ for file in (ROOT/'scripts/presentation').rglob('*'):
  if file.is_file()and'__pycache__'not in file.parts:
   target=OUTPUT/'automation'/file.relative_to(ROOT/'scripts/presentation');target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,target)
 shutil.copy2(ROOT/'scripts/presentation/scenarios.json',OUTPUT/'scenario-config.json')
-config={'defaultDeviceCount':3,'presentationDeviceCounts':[3],'defaultMode':'PRESENTER','targetSeconds':480,'dataMode':'CLEAN','dashboard':'http://127.0.0.1:4030','api':'http://127.0.0.1:4020','project':'demo-di-chung-ldplayer','rehearsalRequired':True}
+config={'defaultDeviceCount':3,'presentationDeviceCounts':[3],'defaultMode':'PRESENTER','targetSeconds':420,'dataMode':'CLEAN','dashboard':'http://127.0.0.1:4030','api':'http://127.0.0.1:4020','project':'demo-di-chung-ldplayer','rehearsalRequired':True}
 (OUTPUT/'presentation-config.json').write_text(json.dumps(config,indent=2),encoding='utf8')
 guide='''# Đi Chung Demo Studio
 
@@ -27,17 +27,17 @@ The launchers use the existing repository two directories above this kit. Keep t
 
 PREPARE starts shared local services, restores the preserved emulator snapshot, seeds dedicated identities, discovers serials, installs the same standalone APK/helper, tiles windows and opens http://127.0.0.1:4030. It refuses new launches when measured RAM headroom is insufficient. READY preparation is not rehearsal acceptance.
 
-Presenter Mode is the default: Start executes the first scene, then Next Scene advances one completed scene at a time. Full Auto executes subsequent scenes automatically; the eight-minute setting is a target, not a fabricated measured duration. AI calls, UI response and hardware determine actual duration.
+Presenter Mode is the default: Start executes the first scene, then Next Scene advances one completed scene at a time. Full Auto executes subsequent scenes automatically; the seven-minute setting is a target, not a fabricated measured duration. AI calls, UI response and hardware determine actual duration.
 
 Keyboard shortcuts work only while this dashboard has focus: Space Start/Pause/Resume; Right Arrow Next; R Retry; F Full Screen; Escape Emergency Stop. A physical clicker is UNVERIFIED until tested. No global keyboard hooks interfere with PowerPoint.
 
-Clean mode creates the live group through native UI. The separately labelled [SEED] Weather preview fixture is used only to show weather before the live group exists. Quick mode seeds the group and wishlist explicitly; seeded steps are not live creation evidence.
+Clean mode creates the live group through native UI. Quick mode seeds the group and wishlist explicitly; seeded steps are not live creation evidence.
 
 Each native device uses a distinct Firebase account. Business mutations in the ten scenes use UI actions. Independent REST and Firestore reads check results. Only preparation, Quick seed, snapshot and confirmed reset use setup APIs. Only the owner calls AI Planner. Provider results remain GEMINI/OPENAI/RULE_BASED as actually returned; simulated weather remains DEMO.
 
 Scene 06 records one NO from Member A and one YES from Member B. Scene 07 owner YES reaches the real majority 2/3. Owner shows the official timeline, A shows the map and B opens notifications. The backend automatically applies the majority-approved proposal; there is no invented approval endpoint.
 
-Pause stops new dispatches; an already dispatched write may still commit. Stop leaves backend, emulator and data running. Retry reconciles authoritative state; an uncertain write is fenced rather than blindly repeated. Skip is recorded SKIPPED. Reset requires typing RESET and only dissolves the run-owned group; other projects and historical data are preserved.
+Pause stops new dispatches; an already dispatched write may still commit. Stop leaves backend, emulator and data running. Retry reconciles authoritative state; an uncertain write is fenced rather than blindly repeated. Skip is recorded SKIPPED. Reset requires typing RESET and archives the checkpoint and exports a database snapshot, then starts a new run; ALL existing groups and plans are preserved.
 
 Desktop layout uses the actual primary working area. Device cards show low-overhead checkpoint screenshots, not a fake live stream. The APK stays open after the final scene. Use normal window switching if PowerPoint occupies the same monitor.
 
@@ -48,6 +48,8 @@ Source changes include stable UI selectors, navigation-only demo links guarded b
 Read REHEARSAL_REPORT.md for actual acceptance. Checkpoint.json, execution.jsonl, captures, diagnostics and metrics.json contain local evidence. No success is claimed merely because scripts exist.
 '''
 (OUTPUT/'PRESENTATION_GUIDE.md').write_text(guide,encoding='utf8')
+shutil.copy2(ROOT/'docs/demo/DEMO_GUIDE.md',OUTPUT/'DEMO_GUIDE.md')
+shutil.copy2(ROOT/'docs/demo/SPEAKER_CUES.md',OUTPUT/'SPEAKER_CUES.md')
 trouble='''# Troubleshooting
 
 - NOT READY / low RAM: close unused IDEs and Java tools, then retry Prepare. The controller does not kill unrelated applications. Three-device mode still needs memory for three Android guests, Express and Firebase. Do not call a three-device result five-device acceptance.

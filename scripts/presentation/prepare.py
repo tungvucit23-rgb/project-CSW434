@@ -142,7 +142,7 @@ def _environment(count):
  (OUTPUT/'PREPARE_RESULT.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result),flush=True)
  return result
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--count',type=int,choices=[3,5],default=3);parser.add_argument('--environment-only',action='store_true');parser.add_argument('--data-mode',choices=['CLEAN','QUICK'],default='CLEAN');parser.add_argument('--no-browser',action='store_true');args=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--count',type=int,choices=[3],default=3);parser.add_argument('--environment-only',action='store_true');parser.add_argument('--data-mode',choices=['CLEAN','QUICK'],default='CLEAN');parser.add_argument('--no-browser',action='store_true');args=parser.parse_args()
  try:
   if not args.environment_only:(OUTPUT/'automation-control.json').write_text('{"paused":false,"stopped":false}',encoding='utf8')
   environment(args.count)

@@ -121,9 +121,9 @@ export function ruleRecommendations(candidates: Candidate[], limit: number) {
   return { recommendations: candidates.slice(0, limit).map((c, index) => ({ placeId: c.place.id, rank: index + 1, reasonCodes: c.codes, factIds: c.factIds })) };
 }
 /** Audit of one discovery attempt (personal discovery has no group in the new schema). */
-async function logAttempt(runId: string, userId: string, input: DiscoveryInput, candidates: Candidate[], output: unknown, errors: string[], attemptNo: number, started: number) {
+async function logAttempt(runId: string, userId: string, input: DiscoveryInput, candidates: Candidate[], output: unknown, errors: string[], attemptNo: number, started: number, providerStatus = 'OK') {
   await aiExecutions().record({
-    ai:aiEvidence(started,output,!errors.length,errors.length?'INVALID_OUTPUT_OR_PROVIDER_UNAVAILABLE':'OK'), id: runId, groupId: input.groupId ?? null, userId, task: 'DISCOVERY', provider: providerConfig().provider, model: providerConfig().model, promptVersion: DISCOVERY_PROMPT_VERSION,
+    ai:aiEvidence(started,output,!errors.length,providerStatus), id: runId, groupId: input.groupId ?? null, userId, task: 'DISCOVERY', provider: providerConfig().provider, model: providerConfig().model, promptVersion: DISCOVERY_PROMPT_VERSION,
     inputFacts: { input, candidates: candidates.map(c => ({ placeId: c.place.id, codes: c.codes, factIds: c.factIds })) },
     output, validationErrors: errors, attemptNo, status: errors.length ? 'INVALID' : 'VALID', engine: 'LLM', demoRunId: input.mode === 'demo' ? 'discovery-demo' : null,
   });
@@ -173,7 +173,7 @@ export async function recommend(userId: string, raw: unknown) {
           // Only a reason code is kept: never provider error text, URLs or keys.
           const code = error instanceof Error && /^INVALID_/.test(error.message) ? error.message : 'INVALID_OUTPUT_OR_PROVIDER_UNAVAILABLE';
           providerStatus=safeAiError(error); previous = 'INVALID_OUTPUT_OR_PROVIDER_UNAVAILABLE'; rawOutput = ruleRecommendations(candidates, input.limit);
-          await logAttempt(runId, userId, input, candidates, attemptOutput, [code], attempt + 1, started).catch(() => undefined);
+          await logAttempt(runId, userId, input, candidates, attemptOutput, [code], attempt + 1, started, providerStatus).catch(() => undefined);
         }
       }
     }

@@ -10,7 +10,7 @@ const {getAuth}=await import('firebase-admin/auth');
 const {Timestamp}=await import('firebase-admin/firestore');
 const fs=firestore(),auth=getAuth(firebaseApp());
 const command=process.argv[2],id=process.argv[3];
-const people=['owner','member-a','member-b','member-c','member-d'].map((role,i)=>({uid:'presentation-'+role,email:role+'@presentation.test',password:'DemoOnly!437',name:['Minh Anh','Hoàng Nam','Thảo Vy','Gia Huy','Ngọc Linh'][i],role:i===0?'OWNER':'MEMBER'}));
+const people=['owner','member-a','member-b'].map((role,i)=>({uid:'presentation-'+role,email:role+'@presentation.test',password:'DemoOnly!437',name:['Minh Anh','Hoàng Nam','Thảo Vy'][i],role:i===0?'OWNER':'MEMBER'}));
 let result:unknown;
 if(command==='seed'){
  for(const p of people){
@@ -22,6 +22,18 @@ if(command==='seed'){
  await mkdir(resolve(root,'artifacts/demo-presentation'),{recursive:true});
  await writeFile(resolve(root,'artifacts/demo-presentation/accounts.json'),JSON.stringify(people,null,2));
  result={status:'PASS',accounts:people.map(({password,...p})=>p),project};
+}else if(command==='reset-copy'){
+ const source=fs.doc('groups/'+id),doc=await source.get();
+ if(!doc.exists||!String(doc.get('name')).startsWith('[LIVE]'))throw Error('Owned live presentation group required');
+ const members=await source.collection('members').get();
+ if(members.size!==3||members.docs.some(d=>!people.some(p=>p.uid===d.id)))throw Error('Expected exactly three presentation members');
+ const copy=fs.collection('groups').doc();
+ const batch=fs.batch();batch.create(copy,{...doc.data(),id:copy.id,name:'[RESET-TEST] Safe copy '+Date.now(),currentPlanId:null,resetTestSourceId:id});
+ for(const collection of ['members','wishlist']){
+  const items=await source.collection(collection).get();
+  for(const item of items.docs)batch.create(copy.collection(collection).doc(item.id),item.data());
+ }
+ await batch.commit();result={sourceId:id,copyId:copy.id,fixtureOnly:true};
 }else if(command==='group'){
  const doc=await fs.doc('groups/'+id).get();
  const members=await fs.collection('groups/'+id+'/members').get();

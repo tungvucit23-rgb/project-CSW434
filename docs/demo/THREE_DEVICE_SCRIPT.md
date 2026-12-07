@@ -14,7 +14,7 @@ Ba cửa sổ đặt cạnh nhau; thanh Demo Studio ở phía trên. Bấm Tile 
 
 Mở `artifacts/demo-presentation/PREPARE_PRESENTATION.bat`. Chờ backend, Firebase và đủ ba serial ADB sẵn sàng. Không mở thêm máy ảo thủ công. Dashboard tại <http://127.0.0.1:4030>.
 
-Để tạo lượt demo sạch sau một lượt đã hoàn thành: dùng Reset Demo, nhập `RESET`, chờ READY, chọn Presenter rồi Start. Reset chỉ giải tán nhóm thuộc lượt demo và giữ dữ liệu khác; tài khoản chưa đăng nhập vẫn ở Login để Scene 01 xử lý. Không reset database toàn cục.
+Để tạo lượt demo sạch sau một lượt đã hoàn thành: dùng Reset Demo, nhập `RESET`, chờ READY, chọn Presenter rồi Start. Reset lưu checkpoint và snapshot rồi tạo mã lượt mới, giữ nguyên mọi nhóm và lịch trình; tài khoản chưa đăng nhập vẫn ở Login để Scene 01 xử lý. Không reset database toàn cục.
 
 ## Mười scene
 
@@ -49,8 +49,10 @@ Nếu cả hai phương án ban đầu đều trong nhà, automation yêu cầu 
 
 ## Nhịp trình bày và xử lý lỗi
 
-Mục tiêu Full Auto khoảng tám đến chín phút. Bản trước đã chạy sạch **7 phút 37 giây**. Bản phân vai mới chạy đủ 10/10 scene trong **8 phút 39 giây thực thi**, có 1 retry sau khi sửa nhánh phương án ngoài trời; tổng thời gian gồm chẩn đoán là 11 phút 24 giây. Không gán số 0 lỗi/0 retry của bản cũ cho lượt mới. Với Presenter, dành thêm thời gian giải thích giữa các scene; bấm Next Scene khi sẵn sàng.
+Mục tiêu mới là **7 phút**, tối đa khuyến nghị **8 phút**. Đọc [kết quả rehearsal](DEMO_REHEARSAL_REPORT.md) để biết thời gian thực đo của đúng APK và phiên bản controller đang dùng. Với Presenter, thời gian dừng để giải thích phụ thuộc người trình bày; chỉ bấm Next Scene khi sẵn sàng.
 
 Space: Start/Pause/Resume; mũi tên phải: Next; R: Retry; F: Full Screen; Escape: Emergency Stop. Phím chỉ áp dụng khi dashboard được focus. Không cần cả ba máy gọi AI cùng lúc.
 
-Nếu một scene lỗi: Pause hoặc Stop, đọc log/ảnh chẩn đoán, kiểm tra dữ liệu đã commit rồi Retry. Không bấm liên tiếp Tạo nhóm, Gửi lời mời hoặc Tạo phương án. Không dùng Skip như một kết quả PASS. `CHECK_PRESENTATION.bat` kiểm tra chuẩn bị; báo cáo nghiệm thu nằm ở `REHEARSAL_REPORT.md`.
+Nếu một scene lỗi: Pause hoặc Stop, đọc log/ảnh chẩn đoán, kiểm tra dữ liệu đã commit rồi Retry. Không bấm liên tiếp Tạo nhóm, Gửi lời mời hoặc Tạo phương án. Không dùng Skip như một kết quả PASS. `CHECK_PRESENTATION.bat` kiểm tra chuẩn bị; báo cáo nghiệm thu nằm ở `DEMO_REHEARSAL_REPORT.md`.
+
+Lời dẫn tiếng Anh cho từng scene: [SPEAKER_CUES.md](SPEAKER_CUES.md). Hướng dẫn vận hành và bằng chứng mới nhất: [DEMO_GUIDE.md](DEMO_GUIDE.md), [DEMO_REHEARSAL_REPORT.md](DEMO_REHEARSAL_REPORT.md).

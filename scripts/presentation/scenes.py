@@ -1,5 +1,7 @@
 """Actual native UI journeys. API/Admin reads verify effects; writes here are UI taps only."""
-import time
+import time,json
+from concurrent.futures import ThreadPoolExecutor
+from android import OUTPUT
 
 def dismiss(device):
  tree=device.tree()
@@ -69,12 +71,18 @@ def scene03(e):
    d.tap(choice);e.write('preferences-'+str(i),d,'Lưu sở thích của tôi',stored)
   d.navigate('dashboard',group=gid);d.wait_text(group['name'],50)
  e.parallel(preferences);e.verify_group()
+ group=e.detail()['group']
+ assert group['cityId']=='dalat'and group['budgetPerPersonVnd']==500000 and 0<=group['startHour']<group['endHour']<=24
+ assert group['tripDate']==e.trip_date(),'Trip must use the next valid local date'
 
 def scene04(e):
  c=e.state['context'];gid=c['groupId'];owner=e.devices[0]
  wishes=['dalat-01','dalat-03','dalat-04','dalat-06'][:len(e.devices)-1]
  c.setdefault('wishlistRealtimeBaseline',[p['id']for p in e.detail()['wishlist']]);e.save()
- c['wishlistIds']=wishes;owner.navigate('wishlist',group=gid)
+ c['wishlistIds']=wishes
+ if not c.get('wishlistObservation'):
+  assert not set(wishes).issubset({p['id']for p in e.detail()['wishlist']}),'No saved realtime observation and all contributions already exist; use a new clean run, not a refresh as evidence'
+  owner.navigate('wishlist',group=gid)
  def add(i,d):
   if i==0:return
   pid=wishes[i-1];place=c['places'][pid]
@@ -90,20 +98,49 @@ def scene04(e):
     d.navigate('placeDetail',group=gid,id=pid);d.input('Bình luận về địa điểm',text,scrolls=24)
     e.write('comment-'+pid,d,'Gửi bình luận địa điểm',commented)
   d.navigate('wishlist',group=gid)
- e.parallel(add)
- # Owner remains on the original wishlist view: this is the native realtime assertion.
- owner.wait_text(str(len(wishes))+' địa điểm',60)
+ # Observe concurrently, without navigating or refreshing the owner's screen.
+ def observe():
+  if not c.get('wishlistObservation'):
+   owner.wait_text(str(len(wishes))+' địa điểm',90)
+   c['wishlistObservation']={'atMonotonic':time.monotonic(),'freshContribution':True};e.save()
+  return c['wishlistObservation']['atMonotonic']
+ with ThreadPoolExecutor(max_workers=1)as pool:
+  observation=pool.submit(observe);e.parallel(add);observed=observation.result()
+ dispatches=[c.get('writeTimings',{}).get('wishlist-'+pid)for pid in wishes]
+ if all(isinstance(t,(int,float))for t in dispatches):
+  assert observed>=max(dispatches),'Observation predates the contributing writes'
+  c.setdefault('realtimeMeasurements',{})['wishlist']={'milliseconds':round((observed-max(dispatches))*1000),'definition':'Last contributing native tap dispatch to owner UI showing both places; includes ADB/UI polling, not network-only latency','manualRefresh':False}
  detail,db=e.verify_group();ids=[p['id']for p in detail['wishlist']]
  assert set(ids)==set(wishes)and len(ids)==len(set(ids))==len(db['wishlist'])
+ assert all(next(x for x in db['wishlist']if x['id']==pid)['addedBy']==e.accounts[i+1]['uid']for i,pid in enumerate(wishes)),'Wishlist authors do not match the contributing sessions'
  if len(c['wishlistRealtimeBaseline'])<len(wishes):c['nativeRealtimeVerified']=True
  assert c.get('nativeRealtimeVerified'),'A fresh live contribution is required to verify native realtime; existing wishlist alone is insufficient'
 
 def scene05(e):
  c=e.state['context'];gid=c['groupId'];d=e.devices[0]
  if not c.get('discoveryEvidence'):
-  d.navigate('recommendations',group=gid,id='city:dalat');d.tap('Tìm gợi ý phù hợp',scrolls=30,write=True)
-  d.wait(lambda t:any(x in ' '.join(n.get('text','')for n in t.iter('node'))for x in ['GEMINI · kết quả','OPENAI · kết quả','RULE_BASED · theo quy tắc']),90,'Discovery provider result')
+  prior_audits=set(c.setdefault('discoveryAuditBaseline',[a['id']for a in e.data('ai',gid)]));e.save()
+  d.navigate('recommendations',group=gid,id='city:dalat')
+  if not c.get('discoveryDispatched'):
+   try:d.tap('Tìm gợi ý phù hợp',scrolls=30,write=True)
+   finally:
+    if getattr(d,'last_write_dispatched',False):c['discoveryDispatched']=True;e.save()
+  def result_visible(tree):
+   text=' '.join(n.get('text','')for n in tree.iter('node'))
+   if 'Đang lọc địa điểm'in text and not c.get('discoveryLoadingVerified'):
+    c['discoveryLoadingVerified']=True;d.screenshot('05-discovery-loading')
+   if 'Đang lọc địa điểm'in text:return False # A cached badge may remain while a new request is running.
+   return any(x in text for x in ['GEMINI · kết quả','OPENAI · kết quả','RULE_BASED · theo quy tắc'])
+  d.wait(result_visible,90,'Discovery provider result')
   text=d.texts();c['discoveryEvidence']={'source':'GEMINI'if'GEMINI · kết quả'in text else'OPENAI'if'OPENAI · kết quả'in text else'RULE_BASED','uiVerified':True}
+  audits=[a for a in e.data('ai',gid)if a['id']not in prior_audits and a['task']=='DISCOVERY']
+  valid=[a for a in audits if a['status']=='VALID'and a.get('ai',{}).get('validation')=='VALID'and a.get('provider')==c['discoveryEvidence']['source']and a.get('recommendations')]
+  if valid:
+   result=valid[-1];ids=[r['placeId']for r in result['recommendations']]
+   assert all(pid in c['places']for pid in ids),'AI discovery returned an unknown destination'
+   displayed=[pid for pid in ids if c['places'][pid]['name']in text]
+   assert displayed,'No model-ranked destination is visible in the native result'
+   c['discoveryEvidence'].update(audit=result,modelDestinationIds=ids,visibleModelDestinationIds=displayed)
   d.screenshot('05-discovery');e.save()
  existing=e.detail()['plans'];recorded=c.setdefault('planIds',[])
  # On scene retry adopt committed proposals created by this run, never blindly generate again.
@@ -144,6 +181,12 @@ def scene05(e):
   selected=next((p for p in reversed(candidates)if p['status']=='VOTING'and any(c['places'][x['placeId']]['environment']=='OUTDOOR'for x in p['items'])),None)
  assert selected,'No proposal with outdoor stop; cannot demonstrate weather alert honestly'
  c['votingPlanId']=selected['id'];c['providers']=[{'planId':p['id'],'engine':p['engine'],'ai':p.get('ai')}for p in candidates]
+ discovery=c['discoveryEvidence'];real_discovery=discovery['source']in['GEMINI','OPENAI']and bool(discovery.get('audit'))
+ real_plans=all(p['engine']=='LLM'and(p.get('ai')or{}).get('provider')in['GEMINI','OPENAI']and(p.get('ai')or{}).get('validation')=='VALID'for p in candidates)
+ c['realAiStatus']='REAL_AI_VERIFIED'if real_discovery and real_plans else'REAL_AI_BLOCKED'
+ audits=e.data('ai',gid)
+ (OUTPUT/('ai-evidence-'+c['runId']+'.json')).write_text(json.dumps(audits,ensure_ascii=False,indent=2),encoding='utf8')
+ if c['realAiStatus']!='REAL_AI_VERIFIED':e.event('Controller','AI_PROVIDER_FAILED: fallback retained; real AI requirement BLOCKED, business demo continues','WARN')
  db=e.data('plan',selected['id']);assert db['exists']
  e.parallel(lambda i,device:device.navigate('history',group=gid));e.save()
 
@@ -157,11 +200,16 @@ def scene06(e):
   e.write('vote-'+str(i),e.devices[i],label,recorded)
   # Pace actual committed votes, allowing visible realtime count changes, rather than assumed fixed delays.
   expected_yes=before['yesVotes']+(1 if choice=='YES'and not already else 0);e.devices[0].wait_text('vote-yes-'+str(expected_yes),40,False)
+  expected_no=before['noVotes']+(1 if choice=='NO'and not already else 0);e.devices[0].wait_text('vote-no-'+str(expected_no),40,False)
+  observed=time.monotonic();dispatch=c.get('writeTimings',{}).get('vote-'+str(i))
+  if dispatch:c.setdefault('realtimeMeasurements',{})['vote-'+str(i)]={'milliseconds':round((observed-dispatch)*1000),'definition':'Member vote tap to owner native count observed; includes REST reconciliation and ADB/UI polling','manualRefresh':False,'proposalId':pid}
   plan=e.api('/plans/'+pid);assert plan['yesVotes']==expected_yes and plan['status']=='VOTING'
   dismiss(e.devices[i])
  db=e.data('plan',pid)
  assert len(db['votes'])==n and len({v['id']for v in db['votes']})==n,'Frozen ballot eligibility mismatch'
  assert len([v for v in db['votes']if v.get('choice')in ['YES','NO']])==n-1,'Cast vote count mismatch'
+ assert sum(v.get('choice')=='YES'for v in db['votes'])==1 and sum(v.get('choice')=='NO'for v in db['votes'])==1 and sum(v.get('choice')is None for v in db['votes'])==1
+ c['votingBeforeOwner']={'yes':1,'no':1,'pending':1,'status':'VOTING','proposalId':pid}
 
 def scene07(e):
  c=e.state['context'];pid=c['votingPlanId'];gid=c['groupId'];owner=e.devices[0]
@@ -171,6 +219,8 @@ def scene07(e):
  plan=e.api('/plans/'+pid);assert plan['status']=='APPROVED'and plan['yesVotes']==len(e.devices)//2+1
  c['officialPlanId']=pid
  db=e.data('plan',pid);assert len(db['votes'])==len(e.devices)and db['plan']['status']=='APPROVED'
+ assert sum(v.get('choice')=='YES'for v in db['votes'])==2 and sum(v.get('choice')=='NO'for v in db['votes'])==1
+ c['approvalEvidence']={'yes':2,'no':1,'pending':0,'approvedPlanId':pid,'automatic':True}
  views=['timeline','itineraryMap','notifications']if len(e.devices)==3 else['timeline','itineraryMap','vote','notifications','dashboard']
  def show(i,d):
   route=views[i];d.navigate(route,group=gid,id=pid if route in ['itineraryMap','vote']else None)
@@ -189,9 +239,18 @@ def scene08(e):
   owner.navigate('dashboard',group=gid);e.write('weather-rain',owner,'Giả lập mưa',proposal,scrolls=30)
  assert e.detail()['group']['currentPlanId']==official,'Weather must never bypass voting'
  rain=e.api('/plans/'+c['rainPlanId']);assert rain['status']=='VOTING'and rain['demo']
+ if(rain.get('ai')or{}).get('provider')=='RULE_BASED':e.event('Controller','AI_PROVIDER_FAILED: rain adjustment uses labelled RULE_BASED fallback; official plan retained','WARN')
  assert e.api('/groups/'+gid+'/alerts'),'Expected simulated weather alert'
- e.data('plan',c['rainPlanId'])
- e.parallel(lambda i,d:d.navigate('proposal'if i==0 else'weather',group=gid,id=c['rainPlanId']if i==0 else None))
+ rain_db=e.data('plan',c['rainPlanId']);assert rain_db['exists']
+ indoor=lambda p:sum(c['places'].get(x['placeId'],{}).get('environment')=='INDOOR'for x in p['items'])
+ base=e.api('/plans/'+official)
+ assert indoor(rain)>0 and indoor(rain)>=indoor(base),'Rain proposal does not prioritize an indoor alternative'
+ c['rainEvidence']={'proposalId':rain['id'],'officialPlanId':official,'status':rain['status'],'indoorStops':indoor(rain),'demo':True,'ai':rain.get('ai')}
+ def show(i,d):
+  d.navigate('proposal'if i==0 else'weather',group=gid,id=c['rainPlanId']if i==0 else None)
+  d.wait_text('DEMO',40)
+  assert e.api('/groups/'+gid+'/alerts',i),'Member did not receive the group weather alert'
+ e.parallel(show)
  owner.wait_text('DEMO',40);c['weatherSimulationVerified']=True
 
 def scene09(e):
@@ -228,7 +287,13 @@ def scene10(e):
  assert detail['group']['currentPlanId']==pid
  assert c.get('nativeRealtimeVerified')and c.get('personalPersistenceVerified')and c.get('weatherSimulationVerified')
  routes=['dashboard','itineraryMap','vote','notifications','weather']
- e.parallel(lambda i,d:d.navigate(routes[i],group=gid,id=pid if routes[i]in['itineraryMap','vote']else None))
+ def final_view(i,d):
+  assert e.api('/groups/'+gid,i)['group']['currentPlanId']==pid
+  d.navigate(routes[i],group=gid,id=pid if routes[i]in['itineraryMap','vote']else None)
+  if i==2:d.wait_text('vote-yes-2',40,False);d.wait_text('vote-no-1',40,False)
+ e.parallel(final_view)
+ audits=e.data('ai',gid)
+ (OUTPUT/('ai-evidence-'+c['runId']+'.json')).write_text(json.dumps(audits,ensure_ascii=False,indent=2),encoding='utf8')
  e.data('snapshot');e.event('Controller','Final showcase retained; no emulator is closed')
 
 HANDLERS=[scene01,scene02,scene03,scene04,scene05,scene06,scene07,scene08,scene09,scene10]

@@ -122,3 +122,5 @@ Các kiểm tra đã thực hiện và giới hạn còn lại được ghi tạ
 Repository môn học: **project-CSW434**; tên ứng dụng: **Đi Chung**.
 
 Demo Studio: [kịch bản chính cho ba LDPlayer](docs/demo/THREE_DEVICE_SCRIPT.md) và [trạng thái kiểm chứng](docs/demo/PRESENTATION_STATUS.md). Chỉ chuẩn bị ba thiết bị theo phạm vi đã chốt.
+
+Buổi bảo vệ: [cách mở và vận hành demo](docs/demo/DEMO_GUIDE.md), [lời dẫn tiếng Anh cho 10 scene](docs/demo/SPEAKER_CUES.md), [kết quả rehearsal mới nhất](docs/demo/DEMO_REHEARSAL_REPORT.md).

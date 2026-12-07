@@ -34,7 +34,8 @@
       "memberA": "Login and verify profile",
       "memberB": "Login and verify profile"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 20
   },
   {
     "id": "02",
@@ -69,7 +70,8 @@
       "memberA": "Nature search",
       "memberB": "Food/cafe search"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 40
   },
   {
     "id": "03",
@@ -104,7 +106,8 @@
       "memberA": "Accept invite and save preferences",
       "memberB": "Accept invite and save preferences"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 45
   },
   {
     "id": "04",
@@ -140,7 +143,8 @@
       "memberA": "Lake and Vietnamese comment",
       "memberB": "Indoor museum"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 45
   },
   {
     "id": "05",
@@ -179,7 +183,8 @@
       "memberA": "Observe proposal history",
       "memberB": "Observe proposal history"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 90
   },
   {
     "id": "06",
@@ -215,7 +220,8 @@
       "memberA": "NO",
       "memberB": "YES"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 30
   },
   {
     "id": "07",
@@ -253,7 +259,8 @@
       "memberA": "Official itinerary map",
       "memberB": "Approval notification"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 30
   },
   {
     "id": "08",
@@ -289,7 +296,8 @@
       "memberA": "Weather warning",
       "memberB": "Weather warning"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 45
   },
   {
     "id": "09",
@@ -327,7 +335,8 @@
       "memberA": "Create, edit, reorder, save and reopen",
       "memberB": "Retain group view"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 60
   },
   {
     "id": "10",
@@ -363,6 +372,7 @@
       "memberA": "Approved itinerary map",
       "memberB": "2 YES / 1 NO result"
     },
-    "presentationDeviceCount": 3
+    "presentationDeviceCount": 3,
+    "expectedSeconds": 15
   }
 ]

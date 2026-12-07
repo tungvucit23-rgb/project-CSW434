@@ -34,7 +34,8 @@ class Device:
  def tree(self):
   for attempt in range(3):
    try:
-    self.command('shell','uiautomator','dump','--compressed','/sdcard/presentation.xml',timeout=18,read=True)
+    dumped=self.command('shell','uiautomator','dump','--compressed','/sdcard/presentation.xml',timeout=18,read=True)
+    if b'dumped to:'not in dumped:raise subprocess.SubprocessError('UI dump was not refreshed; refusing stale selector coordinates')
     raw=self.command('shell','cat','/sdcard/presentation.xml',read=True)
     tree=ET.fromstring(raw);self.last_tree=tree
     return tree
@@ -80,7 +81,7 @@ class Device:
  def tap(self,label,scrolls=18,contains=False,write=False):
   self.last_write_dispatched=False
   self.note(('UI write: ' if write else 'Tap: ')+label)
-  previous=None;unchanged=0
+  previous=None;unchanged=0;direction='down'
   for attempt in range(scrolls+1):
    tree=self.tree();node=self.find(label,tree,contains)
    if node is not None:
@@ -90,12 +91,15 @@ class Device:
     bottom=h-int(h*.095) if has_nav and label not in ['Tổng quan','Chuyến đi của tôi','Khám phá địa điểm','Lịch trình chung','Thời tiết & radar'] else h-20
     if 24<y<yy<=bottom and node.get('enabled','true')=='true':
      self.last_write_dispatched=write
+     if write:self.last_write_at=time.monotonic()
      self.command('shell','input','tap',(x+xx)//2,(y+yy)//2)
      return
    signature=hashlib.sha256(ET.tostring(tree)).hexdigest()
    unchanged=unchanged+1 if signature==previous else 0;previous=signature
-   if unchanged>=3:break
-   if attempt<scrolls:self.swipe()
+   if unchanged>=3:
+    if direction=='up':break
+    direction='up';unchanged=0;previous=None
+   if attempt<scrolls:self.swipe(direction)
   raise RuntimeError(self.info['name']+': missing/enabled UI selector '+label)
  def input(self,label,value,scrolls=18):
   self.tap('input-'+label,scrolls=scrolls)
@@ -116,7 +120,9 @@ class Device:
   # Quote for Android's remote shell; no user-provided shell fragments are interpolated.
   self.command('shell','am','start','-W','-a','android.intent.action.VIEW','-d',"'"+url+"'",'-p',APP)
   # RN Modal has a separate accessibility window: the underlying SafeArea testID is hidden.
-  landmark='Find My Perfect Trip'if route=='recommendations'else'screen-'+route
+  # The map also contains a "Find My Perfect Trip" button. Only this close control
+  # proves the separate modal window is actually ready before scrolling it.
+  landmark='Đóng gợi ý'if route=='recommendations'else'screen-'+route
   self.wait(lambda tree:self.find(landmark,tree) is not None,35,'screen '+route)
   self.info['screen']=route
  def screenshot(self,name):

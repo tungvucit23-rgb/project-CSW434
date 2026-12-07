@@ -13,7 +13,7 @@ class Engine:
   self.tokens={};self.api_latencies=[];self.run_number=0
   self.scenarios=json.loads((ROOT/'scripts/presentation/scenarios.json').read_text(encoding='utf8'))
   path=OUTPUT/'checkpoint.json'
-  self.state=json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else {'mode':'PRESENTER','status':'IDLE','current':0,'scenes':{},'context':{},'events':[],'devices':[],'targetSeconds':480}
+  self.state=json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else {'mode':'PRESENTER','status':'IDLE','current':0,'scenes':{},'context':{},'events':[],'devices':[],'targetSeconds':420}
   if self.state['status'] in ['RUNNING','PREPARING']:self.state['status']='PAUSED';self.paused=True
   self.devices=[];self.refresh_devices()
  def refresh_devices(self):
@@ -113,11 +113,14 @@ class Engine:
    # Preserve uncertain outcomes if ADB may already have delivered the tap.
    if not getattr(device,'last_write_dispatched',False):writes.pop(key,None)
    self.save();raise
-  self.wait(postcondition,90,'committed '+key);writes[key]='CONFIRMED';self.save()
+  self.wait(postcondition,90,'committed '+key);writes[key]='CONFIRMED'
+  dispatched=getattr(device,'last_write_at',None)
+  if isinstance(dispatched,(int,float)):self.state['context'].setdefault('writeTimings',{})[key]=dispatched
+  self.save()
  def prepare(self,kind='CLEAN'):
   self.state['preflightPassed']=False
   self.refresh_devices()
-  assert len(self.devices)in[3,5],'Provision and connect devices before Prepare'
+  assert len(self.devices)==3,'Exactly three independent devices are required'
   self.state['status']='PREPARING';self.event('Controller','Preflight '+kind)
   self.state['mode']='PRESENTER'
   health=self.api('/health',None)
@@ -127,15 +130,9 @@ class Engine:
   self.state['health']=health
   self.state['context'].setdefault('runId',datetime.now().strftime('%Y%m%d-%H%M%S'))
   self.state['context']['dataMode']=kind
-  # Explicitly labelled preview fixture for weather before the live group is created.
-  last=len(self.devices)-1;groups=self.api('/groups',last)
-  preview=next((g for g in groups if g['name']=='[SEED] Weather preview'),None)
-  if not preview:
-   preview=self.api('/groups',last,'POST',{'name':'[SEED] Weather preview','cityId':'dalat','tripDate':self.trip_date(),'startHour':8,'endHour':20,'budgetPerPersonVnd':500000,'mode':'DEMO'})
-  self.state['context']['previewGroupId']=preview['id']
   if kind=='QUICK' and not self.state['context'].get('groupId'):self.seed_quick()
   self.parallel(lambda i,d:d.initial_screen())
-  self.state['status']='READY';self.state['preflightPassed']=True;self.state['deviceCountMode']='FIVE_DEVICE'if len(self.devices)==5 else 'THREE_DEVICE'
+  self.state['status']='READY';self.state['preflightPassed']=True;self.state['deviceCountMode']='THREE_DEVICE'
   self.save();self.event('Controller','READY TO PRESENT; Presenter Mode default')
  def seed_quick(self):
   c=self.state['context'];c['seeded']=True
@@ -152,11 +149,13 @@ class Engine:
  def trip_date(self):return (datetime.now(timezone(timedelta(hours=7)))+timedelta(days=1)).date().isoformat()
  def run(self,start=None):
   from scenes import HANDLERS
-  self.stopped=False;self.started=time.monotonic()
+  self.stopped=False;self.started=time.monotonic();self.state['workerStartedAt']=datetime.now(timezone.utc).isoformat()
   if not self.state.get('rehearsalStartedAt'):
    self.api_latencies.clear()
    for device in self.devices:device.calls.clear()
    self.state['rehearsalStartedAt']=datetime.now(timezone.utc).isoformat()
+   info=OUTPUT/'build-info.json'
+   self.state['context']['apkSha256']=json.loads(info.read_text(encoding='utf-8-sig')).get('sha256')if info.exists()else None
   if start is not None:self.state['current']=start
   self.state['status']='RUNNING';self.save()
   try:
@@ -169,13 +168,15 @@ class Engine:
     HANDLERS[index](self)
     self.capture(sid)
     seeded=self.state['context'].get('seeded')and index in [2,3]
-    entry=self.state['scenes'][sid];entry.update(status='SKIPPED'if seeded else'PASS',elapsedSeconds=round(time.monotonic()-began,2),completedAt=datetime.now(timezone.utc).isoformat())
+    entry=self.state['scenes'][sid];entry.update(status='SKIPPED'if seeded else'FALLBACK'if index==4 and self.state['context'].get('realAiStatus')!='REAL_AI_VERIFIED'else'PASS',elapsedSeconds=round(time.monotonic()-began,2),completedAt=datetime.now(timezone.utc).isoformat())
+    if index==4:entry['realAiStatus']=self.state['context'].get('realAiStatus','REAL_AI_BLOCKED')
     if seeded:entry['reason']='Quick seed verified; live creation/contribution not executed'
     self.state['current']=index+1;self.save();self.event('Controller',entry['status']+' '+sid)
     self.deadline=None
     if self.state['mode']=='PRESENTER':break
-    remaining=(self.state.get('targetSeconds',480)-(time.monotonic()-self.started))/max(1,10-self.state['current'])
-    hold=min(spec.get('holdSeconds',5),max(0,remaining))
+    remaining=(self.state.get('targetSeconds',420)-self.state.get('executionSeconds',0)-(time.monotonic()-self.started))/max(1,10-self.state['current'])
+    scene_slack=max(0,spec.get('expectedSeconds',0)-entry['elapsedSeconds'])
+    hold=min(5,spec.get('holdSeconds',5),scene_slack,max(0,remaining))if self.state['current']<10 else 0
     end=time.monotonic()+hold
     while time.monotonic()<end:self.gate();time.sleep(.15)
    self.state['status']='COMPLETE'if self.state['current']==10 else 'READY'
@@ -194,9 +195,14 @@ class Engine:
    self.save();self.report()
  def report(self):
   statuses=[self.state['scenes'].get(s['id'],{}).get('status','NOT_RUN')for s in self.scenarios]
-  accepted=len(self.devices)in [3,5]and all(s=='PASS'for s in statuses)
+  operational=len(self.devices)==3 and all(s in ['PASS','FALLBACK']for s in statuses)
+  real_ai=self.state['context'].get('realAiStatus','REAL_AI_BLOCKED')
+  accepted=operational and real_ai=='REAL_AI_VERIFIED'
   report={'at':datetime.now(timezone.utc).isoformat(),'conclusion':str(len(self.devices))+'-DEVICE DEMO READY'if accepted else'NOT READY','mode':self.state['mode'],'deviceCount':len(self.devices),'scenes':self.state['scenes'],'durationSeconds':self.state.get('lastRunSeconds'),'deviceResponseMs':{d.info['name']:{'count':len(d.calls),'mean':round(sum(d.calls)/len(d.calls))if d.calls else None,'max':max(d.calls)if d.calls else None}for d in self.devices},'backendLatencyMs':{'count':len(self.api_latencies),'mean':round(sum(self.api_latencies)/len(self.api_latencies))if self.api_latencies else None},'context':self.state['context']}
   report['durationSeconds']=self.state.get('executionSeconds')
+  report['workflowComplete']=operational
+  report['realAiStatus']=real_ai
+  report['firebasePerformanceMonitoring']='UNVERIFIED; controller timings are separate measurements'
   report['lastWorkerSeconds']=self.state.get('lastRunSeconds')
   report['wallSeconds']=round((datetime.now(timezone.utc)-datetime.fromisoformat(self.state['rehearsalStartedAt'])).total_seconds(),2)if self.state.get('rehearsalStartedAt')else None
   report['acceptanceScope']='THREE_DEVICE'if len(self.devices)==3 else'FIVE_DEVICE'
@@ -212,7 +218,7 @@ class Engine:
    report['resources']={'sampleCount':len(samples),'peakCpuPct':max((s['cpuPct']for s in samples if s.get('cpuPct')is not None),default=None),'peakRamUsedMB':max((s['ramUsedMB']for s in samples),default=None)}
   except (OSError,ValueError,KeyError):report['resources']={'sampleCount':0}
   (OUTPUT/'rehearsal-latest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
-  if self.state['current']==10:(OUTPUT/('rehearsal-'+self.state['context']['runId']+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
+  (OUTPUT/('rehearsal-'+self.state['context']['runId']+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
   from report import render
   render()
  def control(self,action,payload):
@@ -249,7 +255,7 @@ class Engine:
     if not self.devices or self.state['status'] not in ['READY','FAIL','STOPPED']:raise RuntimeError('Run Prepare and pass preflight first')
     if self.state['current']>=10:raise RuntimeError('Run is complete; reset or select a scene explicitly')
     if action=='retry':self.state['scenes'].get(self.scenarios[min(self.state['current'],9)]['id'],{})['retryRequested']=True
-    self.state['mode']=payload.get('mode',self.state['mode']);self.state['targetSeconds']=max(60,min(3600,int(payload.get('targetSeconds',self.state.get('targetSeconds',480)))))
+    self.state['mode']=payload.get('mode',self.state['mode']);self.state['targetSeconds']=max(60,min(3600,int(payload.get('targetSeconds',self.state.get('targetSeconds',420)))))
     fn=self.run
    elif action=='select':
     n=int(payload['index']);assert 0<=n<10
@@ -266,19 +272,28 @@ class Engine:
     except Exception as error:self.state['status']='STOPPED'if self.stopped else'FAIL';self.event('Controller',str(error),'ERROR')
    self.worker=threading.Thread(target=guarded,daemon=True);self.worker.start()
  def reset(self):
+  # Save the complete checkpoint BEFORE any UI or state changes. Never dissolve groups.
+  self.archive()
+  snapshot=self.data('snapshot')
   self.state['status']='RESETTING';self.save()
-  self.tokens={};c=self.state['context'];gid=c.get('groupId')
+  self.tokens={};c=self.state['context']
   preview=c.get('previewGroupId')
-  if gid:
-   detail=self.api('/groups/'+gid)
-   if not detail['group']['name'].startswith(('[LIVE]','[SEED] Di Chung')):raise RuntimeError('Refusing reset of an unrelated group')
-   self.api('/groups/'+gid+'/membership',0,'POST',{'action':'dissolve'})
-  context={'runId':datetime.now().strftime('%Y%m%d-%H%M%S'),'dataMode':'CLEAN'}
+  context={'runId':datetime.now().strftime('%Y%m%d-%H%M%S-%f'),'dataMode':'CLEAN','resetSnapshot':snapshot}
   if preview:context['previewGroupId']=preview
-  self.state.update(current=0,scenes={},context=context,status='RESETTING',mode='PRESENTER',executionSeconds=0,runtimeErrorCount=0)
+  self.state.update(current=0,scenes={},context=context,status='RESETTING',mode='PRESENTER',targetSeconds=420,executionSeconds=0,runtimeErrorCount=0)
   self.state.pop('rehearsalStartedAt',None)
   def initial_screen(i,d):
    tree=d.initial_screen()
    if d.find('screen-login',tree)is not None:d.info['screen']='login'
    else:d.navigate('home')
-  self.parallel(initial_screen);self.state['status']='READY';self.save();self.event('Controller','Clean reset of owned presentation group; other demo data retained; unsigned devices remain at Login')
+  self.parallel(initial_screen);self.state['status']='READY';self.save();self.event('Controller','New clean run; archived checkpoint and database snapshot; ALL groups and plans retained')
+ def archive(self):
+  import shutil
+  folder=OUTPUT/'runs'/self.state['context'].get('runId','before-reset');folder.mkdir(parents=True,exist_ok=True)
+  (folder/'checkpoint-before-reset.json').write_text(json.dumps(self.state,ensure_ascii=False,indent=2),encoding='utf8')
+  for name in ['rehearsal-latest.json','execution.jsonl','metrics.json','build-info.json']:
+   if(OUTPUT/name).exists():shutil.copy2(OUTPUT/name,folder/name)
+  report=OUTPUT/'rehearsal-latest.json'
+  if report.exists():
+   value=json.loads(report.read_text(encoding='utf8'))
+   if value.get('context',{}).get('runId')==self.state['context'].get('runId'):shutil.copy2(report,OUTPUT/('rehearsal-'+self.state['context']['runId']+'.json'))

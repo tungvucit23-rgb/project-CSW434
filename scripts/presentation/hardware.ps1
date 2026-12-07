@@ -26,14 +26,14 @@ function PresentationGate {
   Start-Sleep -Milliseconds 200
  }
 }
-$names=@('DiChung-01-Owner','DiChung-02-Member-A','DiChung-03-Member-B','DiChung-04-Member-C','DiChung-05-Member-D')
-if($Count -notin @(3,5)){throw 'Count must be 3 or 5; degraded mode is labelled separately.'}
+$names=@('DiChung-01-Owner','DiChung-02-Member-A','DiChung-03-Member-B')
+if($Count -ne 3){throw 'This presentation requires exactly three devices.'}
 $guestMemory=1024
 $resolution=if($Count -eq 3){'480,854,160'}else{'540,960,180'}
 if($Action -eq 'Audit'){
  Add-Type -AssemblyName System.Windows.Forms
  $os=Get-CimInstance Win32_OperatingSystem
- $audit=[ordered]@{at=(Get-Date).ToString('o');cpu=@(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions);memory=@{totalMB=[math]::Round($os.TotalVisibleMemorySize/1024);availableMB=[math]::Round($os.FreePhysicalMemory/1024)};gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM,DriverVersion);pageFile=@(Get-CimInstance Win32_PageFileUsage | Select-Object Name,AllocatedBaseSize,CurrentUsage);disks=@(Get-Volume -DriveLetter C,D | Select-Object DriveLetter,Size,SizeRemaining);displays=@([System.Windows.Forms.Screen]::AllScreens | ForEach-Object {@{name=$_.DeviceName;primary=$_.Primary;x=$_.WorkingArea.X;y=$_.WorkingArea.Y;width=$_.WorkingArea.Width;height=$_.WorkingArea.Height}});ldVersion=(Get-Item (Join-Path $ldHome 'dnplayer.exe')).VersionInfo.FileVersion;instances=@(Instances);adb=(& $adb devices -l);recommended=@{cpu=1;memoryMB=1024;resolution='540,960,180';fps=15;mode='Five devices subject to measured rehearsal'}}
+ $audit=[ordered]@{at=(Get-Date).ToString('o');cpu=@(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions);memory=@{totalMB=[math]::Round($os.TotalVisibleMemorySize/1024);availableMB=[math]::Round($os.FreePhysicalMemory/1024)};gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM,DriverVersion);pageFile=@(Get-CimInstance Win32_PageFileUsage | Select-Object Name,AllocatedBaseSize,CurrentUsage);disks=@(Get-Volume -DriveLetter C,D | Select-Object DriveLetter,Size,SizeRemaining);displays=@([System.Windows.Forms.Screen]::AllScreens | ForEach-Object {@{name=$_.DeviceName;primary=$_.Primary;x=$_.WorkingArea.X;y=$_.WorkingArea.Y;width=$_.WorkingArea.Width;height=$_.WorkingArea.Height}});ldVersion=(Get-Item (Join-Path $ldHome 'dnplayer.exe')).VersionInfo.FileVersion;instances=@(Instances);adb=(& $adb devices -l);recommended=@{cpu=2;memoryMB=1024;resolution='480,854,160';fps=12;mode='Exactly three devices; native rehearsal required'}}
  $audit | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 (Join-Path $outputDir 'hardware.json')
  $audit | ConvertTo-Json -Depth 8
  exit
