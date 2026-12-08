@@ -1,126 +1,205 @@
-# Đi Chung
+# Đi Chung — lập lịch du lịch nhóm
 
-## Demo LDPlayer ngày 08/12/2026
+Ứng dụng giúp nhóm bạn khám phá địa điểm, lưu wishlist, tạo lịch trình theo sở thích/ngân sách/thời tiết và biểu quyết chọn lịch chính thức. Giao diện tiếng Việt, phát triển bằng React Native + Expo, backend Express và cộng tác realtime.
 
-Chạy [START_DEMO.bat](START_DEMO.bat) để mở hệ thống local. Đọc [hướng dẫn trình diễn](docs/demo/DEMO_GUIDE.md), [tài khoản demo](docs/demo/DEMO_ACCOUNTS.md) và [kết quả nghiệm thu](docs/demo/DEMO_TEST_REPORT.md). Bộ đóng gói được tạo trong artifacts/demo, gồm APK và bốn script START/STOP/CHECK/RESET.
+**AI chỉ đề xuất. Lịch nhóm chỉ thay đổi khi biểu quyết đạt điều kiện của backend.**
 
-AI hiện hỗ trợ Gemini, OpenAI và RULE_BASED fallback. Xem [cấu hình key chỉ ở backend](docs/team/REAL_AI_SETUP.md) và [bằng chứng AI thật, phạm vi nghiệm thu](docs/qa/REAL_AI_ACCEPTANCE.md). Demo năm thiết bị cần được kiểm chứng riêng.
+Repository môn học: [project-CSW434](https://github.com/tungvucit23-rgb/project-CSW434). Tên sản phẩm: **Đi Chung**, phiên bản **1.0.0**. Nhánh bàn giao hiện tại: [`release/final-sprint`](https://github.com/tungvucit23-rgb/project-CSW434/tree/release/final-sprint). Cập nhật ngày **08/12/2026**.
 
-Source của nhóm: [project-CSW434](https://github.com/tungvucit23-rgb/project-CSW434). Bắt đầu từ [bàn giao kỹ thuật](docs/team/README.md), [cài máy theo vai trò](docs/team/TEAM_SETUP.md) và [hướng dẫn Git](docs/team/GIT_WORKFLOW.md).
+## Chức năng
 
-```powershell
-git clone https://github.com/tungvucit23-rgb/project-CSW434.git
-cd project-CSW434
-npm.cmd ci
-# Chạy frontend Mock Mode, không cần backend/Firebase hoặc API key:
-npm.cmd run web -w @di-chung/mobile
-```
+- Khám phá địa điểm Đà Lạt/Vũng Tàu, tìm kiếm, bộ lọc, chi tiết và bản đồ.
+- Tạo/tham gia nhóm, lưu sở thích từng thành viên và wishlist chung.
+- Đánh giá, bình luận, thông báo và đồng bộ hoạt động qua Socket.io.
+- Discovery gợi ý chuyến đi; Planner tạo phương án theo thời gian, ngân sách, sở thích và dữ kiện thời tiết.
+- So sánh phương án, biểu quyết, lịch chính thức và lịch sử thay đổi.
+- Theo dõi thời tiết, radar khi có dữ liệu và đề xuất đổi lịch khi nguy cơ mưa.
+- Lập, chỉnh sửa và lưu lịch trình cá nhân.
 
-macOS/Linux dùng `npm` thay `npm.cmd`. Đọc [trạng thái xuất bản và kiểm chứng clone](docs/team/GITHUB_HANDOFF.md) trước khi tích hợp. Backend hỗ trợ SQL/PGlite và Firestore. Dùng Firebase Emulator để kiểm thử Firebase Auth và Firestore core.
+Android và web dùng Leaflet/OpenStreetMap; thư viện bản đồ đi cùng ứng dụng, nền bản đồ cần Internet. iOS có mã nguồn nhưng chưa có IPA hoặc nghiệm thu tương đương Android.
 
-## Chạy và nghiệm thu bản hiện tại
+## Kiến trúc và công nghệ
 
-Cài tại root bằng `npm ci`. Từ root, chạy `npm run server` trong terminal thứ nhất. Trong terminal thứ hai đặt `EXPO_PUBLIC_DATA_SOURCE=api`, `EXPO_PUBLIC_API_URL=http://127.0.0.1:4000`, rồi chạy `npm run web`. Trên Windows đặt biến qua `$env:TEN_BIEN='gia-tri'`. Backend có danh mục từ seed; chế độ thời tiết DEMO được ghi nhãn trong ứng dụng.
-
-- **Firebase** — Chạy Auth và Firestore Emulator của cùng project demo, rồi bật `AUTH_PROVIDER=firebase` và `FIRESTORE_DOMAINS=catalogue,core` theo [hướng dẫn tích hợp](docs/team/ANDROID_DEMO.md). Dùng migration dry-run trước khi nạp vào database test. Không chạy test reset trên dữ liệu thật.
-- **AI và thời tiết** — Chọn `AI_PROVIDER=GEMINI` hoặc `OPENAI`, đặt key và model theo [template AI backend](apps/server/.env.ai.local.example). Khóa thời tiết theo [template server](apps/server/.env.example). Không đưa khóa vào biến EXPO_PUBLIC. Khi thiếu provider, AI hiển thị lý do fallback; thời tiết hiển thị thiếu dữ liệu.
-- **Demo** — Dùng ba phiên độc lập. Leader tạo nhóm Đà Lạt và chia sẻ mã, hai người kia tham gia. Thêm điểm vào wishlist, thử đánh giá và bình luận, tạo hai phương án, bỏ một phiếu rồi phiếu thứ hai. Mở lại chi tiết nhóm và thông báo để kiểm lịch chính thức. Kịch bản mưa dùng chế độ DEMO.
-- **Kiểm thử và phát hành** — [Test plan](docs/qa/TEST_PLAN.md), [kết quả nghiệp vụ](docs/qa/TEST_EXECUTION_REPORT.md), [build và cài APK](docs/qa/RELEASE_CHECKLIST.md), [quyết định phát hành](docs/qa/FINAL_RELEASE_REPORT.md).
-
-## Demo trên Android Studio (backend Firestore, 04/12/2026)
-
-Chạy toàn bộ hệ thống trên emulator Android: Firebase Emulator, backend `FIRESTORE_DOMAINS=catalogue,core`, emulator API 36 và Expo Go SDK 55. Làm theo [docs/team/ANDROID_DEMO.md](docs/team/ANDROID_DEMO.md): bốn cửa sổ PowerShell theo thứ tự, bảng sự cố đã gặp và quy tắc cho trợ lý AI. Điểm quan trọng nhất: chạy Expo với `REACT_NATIVE_PACKAGER_HOSTNAME=10.0.2.2`, không dùng `--localhost`.
-
-## Bàn giao nhóm — Phase 4 (17/11/2026)
-
-Backend và Database developers bắt đầu từ [docs/team/README.md](docs/team/README.md): kiến trúc, API contract, kế hoạch Backend/Firebase, cài máy theo vai trò và workflow Git. Các tài liệu kế hoạch Phase 4 là ảnh chụp lịch sử. Mã hiện tại đã có Firebase Admin, Firebase Auth và repository Firestore. Frontend chạy độc lập bằng Mock Mode theo [hướng dẫn frontend](apps/mobile/FRONTEND_HANDOFF.md).
-
-Các lệnh chạy hệ thống hiện tại và tài liệu các phase trước được giữ bên dưới.
-
-Đồ án React Native: lập lịch du lịch nhóm trong một ngày, cộng tác realtime và đề xuất đổi lịch theo nguy cơ mưa. Giao diện tiếng Việt; một nhóm đi Đà Lạt hoặc Vũng Tàu. **AI chỉ đề xuất; nhóm biểu quyết mới đổi lịch.**
-
-## Chạy trên Windows
-
-Yêu cầu Node.js 22 trở lên. Mở PowerShell tại thư mục dự án:
-
-```powershell
-npm.cmd install
-npm.cmd run dev
-```
-
-Hoặc chạy `START-DEMO.cmd`. API ở <http://localhost:4000/api/health>, giao diện ở <http://localhost:8081>. Chọn tài khoản demo trên màn hình đăng nhập để dùng ngay. Ba danh tính demo là ba người độc lập: không có cơ chế tự bỏ phiếu thay người dùng.
-
-**APK Phase 2 đã build trước đây:** `artifacts/di-chung-phase2-arm64.apk`, khoảng 27 MB, dành cho thiết bị Android arm64/API 24+. Các APK và thư mục `artifacts/` chỉ có ở máy build, không nằm trong source clone. Xem [hướng dẫn build Android](docs/ANDROID.md) để tạo APK riêng. Đây là bản ký demo, chưa có client key Maps nên dùng danh sách/web hoặc cấu hình key và build lại.
-
-**Phase 2:** Find My Perfect Trip gợi ý độc lập theo sở thích, khung giờ, ngân sách và thời tiết; lưu wishlist hoặc chuyển sang planner nhóm. Lịch trình có marker đánh số, đường nét đứt và timeline đồng bộ. [Báo cáo triển khai tám phần](docs/PHASE-2-AI.md) ghi rõ API, tệp sửa, kiểm thử và giới hạn. Chưa có key OpenAI trong môi trường nghiệm thu: kết quả hiện chạy RULE_BASED, chưa xác minh model thật.
-
-Không cần Docker hoặc API key để chạy demo. Backend dùng **PostgreSQL qua PGlite**, lưu xuống `apps/server/.data/`. Đây là chế độ phát triển một tiến trình; triển khai nhiều tiến trình dùng PostgreSQL riêng qua `DATABASE_URL`.
-
-## Cấu trúc
+| Thành phần | Công nghệ / vai trò |
+| --- | --- |
+| `apps/mobile` | Expo SDK 55, React Native 0.83, React 19, TypeScript; Android và web |
+| `apps/server` | Node.js, Express 5, Socket.io, Zod, Firebase Admin |
+| Lưu trữ | PostgreSQL/PGlite mặc định; Firestore cho các domain đã triển khai |
+| Đăng nhập | Legacy JWT hoặc Firebase Auth; Firebase Emulator cho demo tích hợp |
+| AI | Gemini / OpenAI qua backend; fallback `RULE_BASED` |
+| Thời tiết | Open-Meteo, WeatherAPI, Tomorrow.io; radar theo dữ liệu RainViewer |
+| Kiểm thử | TypeScript, Node test runner, Playwright, contract và emulator tests |
 
 ```text
-apps/mobile/      React Native + Expo, chạy Android/iOS và web
-apps/server/      Express + Socket.io, SQL, worker thời tiết, LLM
-docs/             Thiết kế tám phần, API, kế hoạch, kịch bản demo, nguồn dữ liệu
-scripts/          Kiểm tra tích hợp và giao diện
-docker-compose.yml PostgreSQL riêng, tùy chọn
+apps/mobile/              Giao diện, adapters Mock/API, native Android
+apps/server/              API, repositories, migrations, seed và worker
+docs/team/                Cài đặt theo vai trò, API và bàn giao
+docs/demo/                Kịch bản trình diễn và nghiệm thu
+docs/qa/                  Kiểm thử và kiểm tra phát hành
+docs/report/              Nguồn báo cáo LaTeX và ảnh minh họa
+scripts/                  Kiểm thử, demo, audit và đóng gói
+.github/workflows/        CI
+firebase.json             Cấu hình emulator
+firestore.rules           Quy tắc truy cập Firestore
+docker-compose.yml        PostgreSQL local tùy chọn
 ```
 
-## Chế độ demo và thật
+## Yêu cầu
 
-- **DEMO**: thời tiết giả lập có nhãn; lịch dùng bộ xếp lịch bằng luật khi thiếu khóa LLM. Khám phá có **80 điểm khu vực Đà Lạt với tọa độ nguồn OSM**, giữ 40 điểm Vũng Tàu. Vé/giờ/thời lượng chưa biết được tách khỏi giả định lập lịch. Xem [bản đồ và chất lượng dữ liệu](docs/TRAVEL-MAP.md).
-- **LIVE**: chỉ lấy dữ liệu thật từ API. Thiếu key, lỗi mạng hoặc hết phạm vi dự báo được hiển thị là thiếu dữ liệu; không chèn số liệu giả.
-- OpenAI gọi qua backend bằng Responses API với JSON Schema. Kết quả phải vượt qua kiểm tra địa điểm, thời gian, ngân sách, dữ kiện và nội dung giải thích. Lỗi có số lần thử lại giới hạn; fallback ghi rõ `RULE_BASED`.
-- Cần ít nhất hai nguồn dự báo hợp lệ cùng ghi nhận nguy cơ. Tỷ lệ nguồn đồng thuận không phải xác suất mưa tổng hợp. Radar hiển thị diễn biến gần đây; không ngoại suy mưa tương lai trong bản này.
+- Node.js **22 trở lên**, npm và Git. Cài dependencies tại root bằng `npm ci`.
+- Web/Mock Mode không cần Firebase, Docker hoặc khóa API.
+- Firebase Emulator cần Java tương thích Firebase CLI trong lockfile; bộ demo trên máy chuẩn bị dùng **JDK 21**.
+- Build APK cần JDK 17 trở lên và Android SDK/NDK theo cấu hình Gradle. Script đóng gói cần Python 3.10+. Lần build đầu cần Internet và dung lượng cho toolchain.
 
-## Cấu hình API thật
+Các ví dụ dùng PowerShell và `npm.cmd`. Trên macOS/Linux dùng `npm`; build Android thủ công dùng `./gradlew`.
 
-Sao chép `apps/server/.env.example` thành `apps/server/.env`, rồi điền những khóa cần dùng. Không đưa `.env` vào Git. Ba nguồn dự báo là Open-Meteo, WeatherAPI và Tomorrow.io; Open-Meteo không yêu cầu key cho endpoint miễn phí đang dùng. Model LLM có thể chọn bằng biến `OPENAI_MODEL` theo quyền truy cập tài khoản.
-
-Để thử trên điện thoại cùng Wi-Fi, cấu hình `EXPO_PUBLIC_API_URL` trong `apps/mobile/.env` thành `http://<IP-LAN-máy-tính>:4000`, hoặc đổi địa chỉ API trong Cài đặt. Chạy:
+## Bắt đầu nhanh — giao diện mẫu
 
 ```powershell
-npm.cmd run start -w @di-chung/mobile
+git clone --branch release/final-sprint https://github.com/tungvucit23-rgb/project-CSW434.git
+cd project-CSW434
+npm.cmd ci
+Copy-Item apps/mobile/.env.example apps/mobile/.env
+npm.cmd run web
 ```
 
-Quét QR bằng Expo Go tương thích SDK của dự án. API phải truy cập được từ thiết bị. HTTP phù hợp phát triển nội bộ; bản triển khai dùng HTTPS. Android hiện dùng Leaflet/OpenStreetMap, không cần Google Maps key; build lại APK để nhận bản đồ mới. Nền bản đồ cần Internet; Mock Mode không có ảnh radar quan sát.
+Mở <http://localhost:8081>. Template đặt `EXPO_PUBLIC_DATA_SOURCE=mock` để xem dữ liệu mẫu ngay. Muốn thử nhiều người và đồng bộ realtime, dùng API Mode bên dưới.
 
-## PostgreSQL riêng — tùy chọn
+## Chạy đầy đủ với backend local
+
+Tạo cấu hình backend và chạy API trong terminal thứ nhất:
+
+```powershell
+Copy-Item apps/server/.env.example apps/server/.env
+npm.cmd run server
+```
+
+Trong terminal thứ hai tại root:
+
+```powershell
+$env:EXPO_PUBLIC_DATA_SOURCE='api'
+$env:EXPO_PUBLIC_API_URL='http://127.0.0.1:4000'
+npm.cmd run web
+```
+
+API health: <http://127.0.0.1:4000/api/health>. Mặc định backend dùng PGlite, tự migration/seed và lưu dưới `apps/server/.data/`. Persona demo chỉ phục vụ local. Dùng các phiên trình duyệt/thiết bị độc lập cho từng thành viên khi kiểm tra bình luận và biểu quyết.
+
+Android Emulator dùng `http://10.0.2.2:4000`; điện thoại thật dùng `http://<IP-LAN-máy-tính>:4000` và cùng mạng. Cập nhật địa chỉ trong **Kết nối máy chủ / chạy trên điện thoại** hoặc `EXPO_PUBLIC_API_URL` trước build. Backend phải truy cập được từ thiết bị.
+
+### PostgreSQL riêng — tùy chọn
 
 ```powershell
 docker compose up -d
 ```
 
-Đặt `DATABASE_URL=postgresql://dichung:local-development-only@localhost:5432/dichung` trong `.env` backend. Nếu đổi mật khẩu Compose, sửa connection string tương ứng. Migrations và seed được chạy khi khởi động; tắt tài khoản demo và đặt `JWT_SECRET` riêng khi triển khai.
+Đặt `DATABASE_URL` trong `apps/server/.env` theo user/password/database của Compose. Mật khẩu mặc định trong Compose chỉ dành cho phát triển local. Không đưa chuỗi kết nối có mật khẩu vào README, issue hoặc commit.
 
-## Kiểm tra
+### Firebase Auth và Firestore
+
+Xem [Android + Firebase Emulator](docs/team/ANDROID_DEMO.md), [template backend](apps/server/.env.firebase.example) và [template client](apps/mobile/.env.firebase.example). Backend hỗ trợ `AUTH_PROVIDER=firebase` và `FIRESTORE_DOMAINS=catalogue,core`; Auth Emulator, Firestore Emulator và client phải cùng project.
+
+Dùng project `demo-*` và emulator riêng khi thử reset/migration; đọc [tài liệu backend](apps/server/README.md) trước khi chuyển kho dữ liệu. Không chạy reset demo trên dữ liệu thật.
+
+## Cấu hình và bảo mật
+
+| Biến | Nơi đặt | Ý nghĩa |
+| --- | --- | --- |
+| `EXPO_PUBLIC_DATA_SOURCE` | Client | `mock` hoặc `api` |
+| `EXPO_PUBLIC_API_URL` | Client | URL API mà thiết bị truy cập được |
+| `EXPO_PUBLIC_APP_ENV` | Client/build | `preview`; production phải qua release guard |
+| `EXPO_PUBLIC_FIREBASE_*` | Client | Cấu hình Firebase public; không phải private key |
+| `AUTH_PROVIDER`, `FIRESTORE_DOMAINS` | Backend | Identity và kho dữ liệu |
+| `DATABASE_URL`, `JWT_SECRET` | Backend | Bí mật; không đưa vào client/Git |
+| `AI_PROVIDER` | Backend | `GEMINI`, `OPENAI` hoặc `RULE_BASED` |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY` | Backend | Khóa riêng, không dùng `EXPO_PUBLIC_*` |
+| `WEATHERAPI_KEY`, `TOMORROW_API_KEY` | Backend | Khóa thời tiết |
+
+Xem [cấu hình AI thật](docs/team/REAL_AI_SETUP.md) và [template AI](apps/server/.env.ai.local.example). Bộ demo đọc `apps/server/.env.ai.local`; server trực tiếp dùng biến môi trường hoặc `.env` theo cấu hình server. Chọn model theo quyền tài khoản provider.
+
+- Chỉ commit template `.env*.example` đã bỏ giá trị bí mật.
+- `.env` thật, JWT, database local, snapshot/tài khoản emulator, log, service account, keystore và APK build bị loại khỏi source bởi `.gitignore` và audit.
+- Biến `EXPO_PUBLIC_*` có thể được nhúng vào JavaScript/APK; chỉ dùng cấu hình công khai.
+- Khi triển khai: HTTPS, JWT secret ngẫu nhiên, tắt `ALLOW_DEMO`/`SEED_DEMO`, giới hạn CORS và ký Android bằng keystore phân phối riêng.
+- Nếu khóa từng bị commit, thu hồi/đổi khóa tại provider; xóa file trong commit mới không xóa lịch sử Git.
+
+## Build và đóng gói
+
+### Web
+
+```powershell
+$env:EXPO_NO_DOTENV='1'
+$env:EXPO_PUBLIC_APP_ENV='preview'
+$env:EXPO_PUBLIC_DATA_SOURCE='mock'
+npm.cmd run build:web
+```
+
+Static export ở `apps/mobile/dist/`; serve bằng HTTP server. Muốn web nối API, đặt `EXPO_PUBLIC_DATA_SOURCE=api` và URL phù hợp trước build. Web export không chứa backend.
+
+### APK Android và bộ bàn giao
+
+Sau khi commit source đã kiểm tra, trên Windows:
+
+```powershell
+$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+# Chọn JDK đã cài qua JAVA_HOME nếu cần.
+npm.cmd run package:release
+```
+
+Script yêu cầu working tree sạch, audit source, tắt đọc `.env` local và loại cấu hình client kế thừa. Web chạy **Mock Mode**; APK **preview/API Mode** cho `arm64-v8a,x86_64` kết nối backend local mặc định tại `http://10.0.2.2:4000`. APK cần server đang chạy; đổi địa chỉ tại phần kết nối máy chủ khi dùng điện thoại thật. Không ghi đè bộ demo đã nghiệm thu trong `artifacts/demo/`.
+
+Đầu ra: `artifacts/packages/<commit>/`.
+
+| Tệp | Nội dung |
+| --- | --- |
+| `DiChung-1.0.0-preview.apk` | APK tự chứa JavaScript, ký debug để cài thử, không cần Metro |
+| `DiChung-1.0.0-web.zip` | Static web Mock Mode |
+| `DiChung-1.0.0-source.zip` | Source đúng commit, không có `.git`, dependencies hoặc dữ liệu local |
+| `SHA256SUMS.txt` | SHA-256 của ba gói |
+| `RELEASE.json` | Commit, cấu hình build công khai, kết quả quét gói |
+| `INSTALL.txt` | Hướng dẫn cài và giới hạn |
+
+Script quét từng entry ZIP/APK, kiểm tra token phổ biến và dò giá trị bí mật backend đang có trên máy mà không in chúng. Đây là kiểm tra bổ sung, không bảo đảm nhận diện mọi dạng bí mật. Chỉ chia sẻ ba gói và metadata sau khi script báo `PACKAGING PASS`; log build giữ local.
+
+Cài bằng `adb install -r <đường-dẫn-apk>` hoặc mở file trên thiết bị. Xem [Android](docs/ANDROID.md) để build thủ công, xử lý ABI/WebView và cấu hình production. Preview không phải gói phát hành Google Play. Source ZIP chạy backend sau khi giải nén, `npm ci` và cấu hình theo README. Không nén toàn bộ thư mục làm việc để chia sẻ.
+
+### Demo LDPlayer có sẵn trên máy tác giả
+
+`START_DEMO.bat` mở baseline theo [hướng dẫn demo](docs/demo/DEMO_GUIDE.md). `START_DEMO_RICH.bat` dùng dataset riêng theo [DEMO_RICH](docs/demo/DEMO_RICH.md). Các workflow này cần artifacts/checkpoint/thiết bị đã chuẩn bị; clone source và bộ preview không tự có snapshot đó.
+
+Xem [trạng thái nghiệm thu](docs/demo/PRESENTATION_STATUS.md). Dùng đúng hướng dẫn reset của từng dataset để giữ dữ liệu cần thiết.
+
+## Kiểm thử và CI
 
 ```powershell
 npm.cmd run typecheck
 npm.cmd test
+npm.cmd run test -w @di-chung/mobile
 npm.cmd run test:llm
-npm.cmd run test:discovery-contract
 npm.cmd run test:integration
-npm.cmd run test:phase2
-npm.cmd run build:web
+npm.cmd run test:discovery-contract
+node scripts/team-audit.mjs
+node scripts/validate-team-handoff.mjs
+node scripts/validate-source-publication.mjs --tracked
 ```
 
-`test:integration` khởi động API riêng ở cổng 4100, database riêng dưới `artifacts/`; kiểm tra ba tài khoản, đa số, quyền nhóm, bình luận Socket.io và luồng giả lập mưa. `test:llm` dùng máy chủ HTTP giả lập chỉ trong kiểm thử để kiểm tra hợp đồng Responses, loại kết quả sai và thử lại; không chứng minh chất lượng của model thật. Các kiểm tra này không gọi LLM trả phí. `test:ui` kiểm tra giao diện khi API/app đang chạy; trình duyệt Edge được dùng nếu có trên Windows.
+`test:llm` dùng provider stub, không chứng minh model thật hoặc gọi dịch vụ trả phí. Integration tests dùng database cô lập dưới `artifacts/`; test Firebase yêu cầu emulator. Xem [test plan](docs/qa/TEST_PLAN.md) và [release checklist](docs/qa/RELEASE_CHECKLIST.md).
 
-## Tài liệu đồ án
+[GitHub Actions](.github/workflows/check.yml) chạy cài từ lockfile, typecheck, server/mobile tests, audit tài liệu/source, LLM contract, integration và web export trên Node 22. Xem kết quả của đúng commit trên GitHub; có workflow không đồng nghĩa lần chạy mới đã đạt.
 
-- [Thiết kế đủ tám phần](docs/THIET-KE.md)
-- [Hợp đồng REST và Socket.io](docs/API-CONTRACT.md)
-- [Kịch bản trình bày demo](docs/DEMO.md)
-- [Kế hoạch năm giai đoạn](docs/KE-HOACH.md)
-- [Nguồn dữ liệu, hạn mức và điều chưa chắc](docs/NGUON-DU-LIEU.md)
-- [Bản đồ du lịch, dữ liệu OSM và cấu hình nền tảng](docs/TRAVEL-MAP.md)
-- [Phase 2: discovery, planner, bản đồ lịch trình và trạng thái AI thật](docs/PHASE-2-AI.md)
+## Giới hạn
 
-Các kiểm tra đã thực hiện và giới hạn còn lại được ghi tại [báo cáo kiểm thử](docs/KIEM-THU.md). Chưa có API key thì chưa thể khẳng định đã gọi thành công LLM hoặc các nguồn cần khóa bằng tài khoản thực.
+- Mock Mode, thời tiết DEMO và `RULE_BASED` có nhãn; không coi là AI/thời tiết thật.
+- Thiếu khóa, provider lỗi hoặc model không qua validator có thể dẫn tới fallback. Xem [AI acceptance](docs/qa/REAL_AI_ACCEPTANCE.md) cho bằng chứng theo workflow.
+- Giá vé/giờ mở cửa chưa xác minh được tách khỏi giả định lập lịch. Haversine là ước lượng, không phải chỉ đường giao thông.
+- Đồng thuận nguồn thời tiết không phải xác suất mưa tổng hợp. Radar gần đây không tự dự báo mưa tương lai.
+- Android 16 KB page size, iOS, tải production và Firebase Performance Console chưa được xác nhận đầy đủ; xem tài liệu Android và QA.
 
-Repository môn học: **project-CSW434**; tên ứng dụng: **Đi Chung**.
+## Tài liệu dự án
 
-Demo Studio: [kịch bản chính cho ba LDPlayer](docs/demo/THREE_DEVICE_SCRIPT.md) và [trạng thái kiểm chứng](docs/demo/PRESENTATION_STATUS.md). Chỉ chuẩn bị ba thiết bị theo phạm vi đã chốt.
+- [Bàn giao theo vai trò](docs/team/README.md), [cài máy](docs/team/TEAM_SETUP.md), [Git workflow](docs/team/GIT_WORKFLOW.md)
+- [Thiết kế](docs/THIET-KE.md), [REST / Socket.io](docs/API-CONTRACT.md)
+- [Nguồn dữ liệu và hạn mức](docs/NGUON-DU-LIEU.md), [bản đồ và chất lượng dữ liệu](docs/TRAVEL-MAP.md)
+- [Báo cáo kiểm thử](docs/KIEM-THU.md), [quyết định phát hành](docs/qa/FINAL_RELEASE_REPORT.md)
+- [Build báo cáo học thuật](docs/report/REPORT_BUILD.md)
 
-Buổi bảo vệ: [cách mở và vận hành demo](docs/demo/DEMO_GUIDE.md), [lời dẫn tiếng Anh cho 10 scene](docs/demo/SPEAKER_CUES.md), [kết quả rehearsal mới nhất](docs/demo/DEMO_REHEARSAL_REPORT.md).
+Repository chưa cấp giấy phép mã nguồn chung; trao đổi với chủ sở hữu trước khi phân phối lại. Giữ giấy phép thư viện vendor và attribution OpenStreetMap/nguồn ảnh.

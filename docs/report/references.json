@@ -21,12 +21,12 @@
   ],
   [
     "Socket.IO",
-    "Introduction \u2014 Socket.IO v4",
+    "Introduction — Socket.IO v4",
     "https://socket.io/docs/v4/"
   ],
   [
     "Express",
-    "Express \u2014 Node.js Web Application Framework",
+    "Express — Node.js Web Application Framework",
     "https://expressjs.com/"
   ],
   [
@@ -63,5 +63,20 @@
     "Google",
     "Gemini Structured Outputs",
     "https://aistudio.google.com/docs/structured-output"
+  ],
+  [
+    "Wikimedia Commons",
+    "Tu, CC BY 2.0",
+    "https://commons.wikimedia.org/wiki/File:Xuan_Huong_Lake.jpg"
+  ],
+  [
+    "Wikimedia Commons",
+    "saka-san, CC BY-SA 1.0",
+    "https://commons.wikimedia.org/wiki/File:Da_Lat_Railway_Station_01.jpg"
+  ],
+  [
+    "Wikimedia Commons",
+    "Kelisi, CC BY-SA 3.0",
+    "https://commons.wikimedia.org/wiki/File:HangNgaCrazyHouse1.jpg"
   ]
 ]

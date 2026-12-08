@@ -6,9 +6,12 @@ R=Path(__file__).resolve().parent
 target=R.parents[1]/'artifacts/report';target.mkdir(parents=True,exist_ok=True)
 pdf=R/'output/main.pdf'
 doc=fitz.open(pdf)
-assert 30<=len(doc)<=40,f'Page budget failed: {len(doc)}'
+assert 20<=len(doc)<=30,f'Page budget failed: {len(doc)}'
 manifest=json.loads((R/'capture_manifest.json').read_text(encoding='utf8'))
-images=[x for x in manifest if x.get('review')=='ACCEPT']
+tex=(R/'chapters/report.tex').read_text(encoding='utf8')
+included=set(re.findall(r'assets/screenshots/([^}]+)',tex))
+images=[x for x in manifest if x.get('review')=='ACCEPT'and x['file']in included]
+assert {x['file']for x in images}==included,'Referenced native captures require completed visual review'
 lines=['# Real Android Screenshot Manifest','','APK 1.0.0 / code 1. ADB screenshots from LDPlayer 9, Android 9. Vietnamese UI retained. No generated UI images.','','| File | Screen | Route / mode | Device | APK | Method | Status |','|---|---|---|---|---|---|---|']
 for x in images:lines.append('| '+' | '.join([x['file'],x['label'],x['route'],x['device'],x['apk'],x['method'],'PASS visual review'])+' |')
 (R/'SCREENSHOT_MANIFEST.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
@@ -34,6 +37,11 @@ text='\n'.join(p.get_text()for p in doc)
 tex=(R/'chapters/report.tex').read_text(encoding='utf8')
 qa=dict(pages=len(doc),chapters=5,androidScreenshots=len(images),routeNames=41,topLevelScreenFamilies=29,diagrams=12,tables=tex.count('\\begin{table}'),references=len(json.loads((R/'references.json').read_text(encoding='utf8'))),apk='1.0.0 (1)',apkSha256='d059e08edcf1ec0e15df0838cfc62d4feed10756e41e4daad20979ab37cd546c',sourceBaseline='fdcfc4557b6b07e854e13cb4c4561295f5ab988d',sourceStatus='Baseline plus AI integration working tree tested 2026-12-07',realAi='VERIFIED: local API, one LDPlayer and browser approval; five-device BLOCKED',missing=['Lecturer name','Official submission date'],checks={'pageBudget':'PASS','noBlankPages':'PASS','noUnresolvedReferences':'PASS','visualReview':'PENDING'},pageDetails=summary)
 (target/'REPORT_QA.json').write_text(json.dumps(qa,indent=2),encoding='utf8')
+rich_path=R.parents[1]/'artifacts/demo-rich/acceptance.json'
+if rich_path.exists():
+    rich=json.loads(rich_path.read_text(encoding='utf8'))
+    qa.update(apkSha256=rich['apkSha256'],sourceBaseline=rich['baselineCommit'],sourceStatus='DEMO_RICH tested 2026-12-08',realAi=rich['ai']['status'],allAlternativesReal=rich['ai'].get('featureVerification',{}).get('allAlternativesReal',False),richAcceptance=rich['acceptance'],richDurationSeconds=rich['durationSeconds'],richCorpus={'accounts':rich['accounts']['dataset'],'ratings':rich['reviews'],'comments':rich['comments']})
+    (target/'REPORT_QA.json').write_text(json.dumps(qa,indent=2),encoding='utf8')
 review=R/'VISUAL_REVIEW.json'
 if review.exists():
     evidence=json.loads(review.read_text(encoding='utf8'))

@@ -87,6 +87,7 @@ export const config = {
   aiProvider: aiProvider as 'OPENAI'|'GEMINI'|'RULE_BASED',
   geminiKey: process.env.GEMINI_API_KEY?.trim(),
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL?.trim(),
   aiTimeoutMs: Math.max(1000,Math.min(30000,Number(process.env.AI_TIMEOUT_MS)||25000)),
   aiMaxConcurrency: Math.max(1,Math.min(2,Number(process.env.AI_MAX_CONCURRENCY)||1)),
   openaiModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",

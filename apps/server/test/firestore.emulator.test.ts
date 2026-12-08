@@ -70,3 +70,13 @@ test("seed never overwrites an operator-maintained place", { skip }, async () =>
   assert.deepEqual(report.places.skippedOperatorOwned, ["dalat-01"]);
   assert.equal((await ref.get()).get("priceVnd"), 12345);
 });
+
+test('seed refresh preserves verified visitor enrichment and maps it into planning DTOs', {skip}, async()=>{
+ const ref=firestore().collection('places').doc('dalat-20');
+ const override={entranceFeeVnd:80000,openingHours:'Mo-Su 08:30-18:00',visitDurationMin:null,environmentEstimated:true,verifiedAt:'2026-12-08',sourceUrl:'https://crazyhouse.vn/tham-quan'};
+ await ref.update({visitorInfoOverride:override});
+ await seedCatalogue(firestore(),cities,places);
+ assert.deepEqual((await ref.get()).get('visitorInfoOverride'),override);
+ const place=await firestoreCatalogue.getPlace('dalat-20');
+ assert.deepEqual(placeView(place).visitorInfo,override);
+});

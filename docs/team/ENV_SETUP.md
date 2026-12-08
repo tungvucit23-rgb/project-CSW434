@@ -84,3 +84,17 @@ OPENAI_API_KEY chỉ đặt trong server secret environment, cùng OPENAI_MODEL 
 Android production cần EXPO_PUBLIC_APP_ENV=production, EXPO_PUBLIC_DATA_SOURCE=api, EXPO_PUBLIC_API_URL là HTTPS, EXPO_PUBLIC_FIREBASE_PROJECT_ID và EXPO_PUBLIC_FIREBASE_API_KEY đúng project. Bỏ emulator URL, ALLOW_HTTP_DEMO=false. Cung cấp google-services.json tại apps/mobile/android/app theo package vn.dichung.travel, được gitignore. Gradle kiểm project khớp SDK, bật Firebase Performance Monitoring trong production. Cung cấp DICHUNG_KEYSTORE, DICHUNG_STORE_PASSWORD, DICHUNG_KEY_ALIAS và DICHUNG_KEY_PASSWORD qua môi trường riêng.
 
 Chưa có cloud config hoặc endpoint HTTPS được cấp cho sprint. Alias di-chung-dev trong .firebaserc chưa xác nhận quyền hay deployment. Nghiệm thu phải tạo/đọc lại dữ liệu cloud, kiểm Rules/indexes, Auth revocation, FCM và Performance Console trên project được phép.
+
+## Cập nhật cấu hình AI và demo — 08/12/2026
+
+Backend đọc `apps/server/.env.ai.local` sau `.env`, giữ ưu tiên biến môi trường đã đặt. Không đưa file thật vào Git hoặc APK.
+
+| Biến | Vai trò |
+| --- | --- |
+| `AI_MAX_CONCURRENCY` | Giới hạn request AI đồng thời. |
+| `AI_PROVIDER` | GEMINI, OPENAI hoặc RULE_BASED; chỉ backend. |
+| `AI_TIMEOUT_MS` | Giới hạn thời gian request AI. |
+| `DEMO_DATASET` | BASELINE hoặc DEMO_RICH cho runtime local; không dùng production. |
+| `GEMINI_API_KEY` | Khóa riêng Gemini; chỉ backend. |
+| `GEMINI_FALLBACK_MODEL` | Model dự phòng tùy chọn; để trống nếu không dùng. |
+| `GEMINI_MODEL` | Model Gemini theo quyền tài khoản. |

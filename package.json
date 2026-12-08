@@ -2,7 +2,9 @@
   "name": "di-chung",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "concurrently -k -n API,APP -c green,blue \"npm run dev -w @di-chung/server\" \"npm run web -w @di-chung/mobile\"",
     "server": "npm run dev -w @di-chung/server",
@@ -20,8 +22,15 @@
     "test:phase2": "node scripts/phase2-smoke.mjs",
     "test:phase2-ui": "node scripts/phase2-ui.mjs",
     "preview:ui": "node scripts/preview-ui.mjs",
-    "build:web": "npm run build:web -w @di-chung/mobile"
+    "build:web": "npm run build:web -w @di-chung/mobile",
+    "package:release": "python scripts/package-release.py"
   },
-  "devDependencies": {"concurrently": "^9.2.1", "@playwright/test": "^1.56.0"},
-  "engines": {"node": ">=22"}
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "concurrently": "^9.2.1",
+    "firebase-tools": "15.38.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

@@ -105,4 +105,36 @@ class ControllerSafety(unittest.TestCase):
   d.command.assert_called_once_with('shell','input','tap',240,224)
   self.assertTrue(d.last_write_dispatched)
 
+ def test_clipped_selector_keeps_scrolling_toward_the_visible_target(self):
+  d=Device({'serial':'offline-fixture','name':'offline'});position={'step':0}
+  clipped=ET.fromstring('<hierarchy><node bounds="[0,0][480,854]"><node content-desc="Chuyến đi của tôi" bounds="[0,780][80,830]"/><node content-desc="Add stop" enabled="true" bounds="[20,780][460,828]"/></node></hierarchy>')
+  visible=ET.fromstring('<hierarchy><node bounds="[0,0][480,854]"><node content-desc="Add stop" enabled="true" bounds="[20,440][460,488]"/></node></hierarchy>')
+  d.tree=Mock(side_effect=lambda:clipped if position['step']<4 else visible)
+  d.swipe=Mock(side_effect=lambda direction:position.update(step=position['step']+1)if direction=='down'else None);d.command=Mock()
+  d.tap('Add stop',scrolls=8)
+  self.assertEqual(d.swipe.call_count,4)
+  d.command.assert_called_once_with('shell','input','tap',240,464)
+
+ def test_two_feature_acceptance_preserves_an_alternative_fallback_label(self):
+  from rich_scenes import verify_ai_features
+  e=engine();real={'provider':'GEMINI','validation':'VALID'}
+  e.state['context']={'groupId':'g','votingPlanId':'selected','discoveryEvidence':{'audit':{'id':'d'},'uiVerified':True,'visibleModelDestinationIds':['p']},'providers':[{'planId':'alternate','ai':{'provider':'RULE_BASED','validation':'FALLBACK'}},{'planId':'selected','ai':real}]}
+  e.data=Mock(return_value=[{'id':'d','status':'VALID','ai':real}]);e.api=Mock(return_value={'id':'selected','engine':'LLM','ai':real})
+  verify_ai_features(e)
+  self.assertEqual(e.state['context']['realAiStatus'],'REAL_AI_VERIFIED')
+  self.assertEqual(e.state['context']['aiAlternativesStatus'],'MIXED_SOURCES')
+  self.assertEqual(e.state['context']['providers'][0]['ai']['provider'],'RULE_BASED')
+ def test_selected_planner_fallback_cannot_pass_feature_acceptance(self):
+  from rich_scenes import verify_ai_features
+  e=engine();real={'provider':'GEMINI','validation':'VALID'}
+  e.state['context']={'groupId':'g','votingPlanId':'selected','discoveryEvidence':{'audit':{'id':'d'},'uiVerified':True,'visibleModelDestinationIds':['p']},'providers':[]}
+  e.data=Mock(return_value=[{'id':'d','status':'VALID','ai':real}]);e.api=Mock(return_value={'id':'selected','engine':'RULE_BASED','ai':{'provider':'RULE_BASED','validation':'FALLBACK'}})
+  verify_ai_features(e);self.assertEqual(e.state['context']['realAiStatus'],'REAL_AI_BLOCKED')
+ def test_hidden_discovery_cannot_pass_feature_acceptance(self):
+  from rich_scenes import verify_ai_features
+  e=engine();real={'provider':'GEMINI','validation':'VALID'}
+  e.state['context']={'groupId':'g','votingPlanId':'selected','discoveryEvidence':{'audit':{'id':'d'},'uiVerified':True,'visibleModelDestinationIds':[]},'providers':[]}
+  e.data=Mock(return_value=[{'id':'d','status':'VALID','ai':real}]);e.api=Mock(return_value={'id':'selected','engine':'LLM','ai':real})
+  verify_ai_features(e);self.assertEqual(e.state['context']['realAiStatus'],'REAL_AI_BLOCKED')
+
 if __name__=='__main__':unittest.main(verbosity=2)

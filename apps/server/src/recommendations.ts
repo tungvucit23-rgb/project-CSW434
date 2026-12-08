@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { aiExecutions, catalogue, groups } from './repositories/index.js';
+import { aiExecutions, catalogue, groups, collaboration } from './repositories/index.js';
 import { membership } from './auth.js';
 import { config } from './config.js';
 import { responsesJson, aiConfigured, aiEvidence, providerConfig, safeAiError } from './llm.js';
@@ -128,7 +128,7 @@ async function logAttempt(runId: string, userId: string, input: DiscoveryInput, 
     output, validationErrors: errors, attemptNo, status: errors.length ? 'INVALID' : 'VALID', engine: 'LLM', demoRunId: input.mode === 'demo' ? 'discovery-demo' : null,
   });
 }
-export const DISCOVERY_PROMPT_VERSION = 'discovery-v1';
+export const DISCOVERY_PROMPT_VERSION = 'discovery-v2-group-wishlist';
 const pending = new Map<string, Promise<any>>();
 const cache = new Map<string, { expires: number; result: any }>();
 export async function recommend(userId: string, raw: unknown) {
@@ -141,13 +141,16 @@ export async function recommend(userId: string, raw: unknown) {
     group = await membership(input.groupId, userId);
     assert(group.city_id === input.cityId && dateOnly(group.trip_date) === input.tripDate && group.budget_per_person_vnd === input.budgetPerPersonVnd && group.start_hour === input.startHour && group.end_hour - group.start_hour === input.durationHours && group.mode.toLowerCase() === input.mode, 409, 'Thông tin nhóm đã thay đổi hoặc không trùng thiết lập. Tải lại trước khi tạo gợi ý.', 'GROUP_CONSTRAINTS_CHANGED');
     preferences = await groups().activePreferences(input.groupId);
+    const wishlist=await collaboration().wishlistPlaceRows(input.groupId);
+    // Legacy wishlists may retain unmatched markers; do not turn those into invalid explicit picks.
+    input.preferredPlaceIds=[...new Set([...input.preferredPlaceIds,...wishlist.filter(p=>p.city_id===input.cityId&&placeView(p).geographyVerified).map(p=>p.id)])].slice(0,20);
   }
   assert(input.mode !== 'demo' || config.allowDemo, 403, 'Chế độ DEMO chưa được cho phép.');
   // Visible catalogue of the city (retired places are never recommended), in ID order for the cache key.
   const rows = (await catalogue().listPlaces({ cityId: input.cityId })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const allowed = rows.filter(p => placeView(p).geographyVerified);
   assert(input.preferredPlaceIds.every(placeId => allowed.some(p => p.id === placeId)), 422, 'Điểm ưu tiên phải có tọa độ nguồn và cùng thành phố.', 'INVALID_PREFERRED_PLACE');
-  const key = JSON.stringify([providerConfig().provider, providerConfig().model, userId, input, preferences, group.revision, allowed.map(p => [p.id, p.price_vnd, p.duration_min, p.open_hour, p.close_hour, p.data_quality])]);
+  const key = JSON.stringify([providerConfig().provider, providerConfig().model, userId, input, preferences, group.revision, allowed.map(p => [p.id, p.price_vnd, p.duration_min, p.open_hour, p.close_hour, p.data_quality, p.visitor_info_override??null])]);
   const cached = cache.get(key); if (cached && cached.expires > Date.now()) return { ...cached.result, cached: true };
   const running = pending.get(key); if (running) return running;
   const work = (async () => {

@@ -3,7 +3,7 @@ from pathlib import Path
 import base64,hashlib,json,os,re,subprocess,time,urllib.parse,xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[2]
-OUTPUT=ROOT/'artifacts/demo-presentation'
+OUTPUT=ROOT/('artifacts/demo-rich/presentation' if os.environ.get('DEMO_DATASET')=='DEMO_RICH' else 'artifacts/demo-presentation')
 ADB=Path(os.environ.get('LDPLAYER_HOME','C:/LDPlayer/LDPlayer9'))/'adb.exe'
 APP='vn.dichung.travel'
 class Device:
@@ -94,6 +94,10 @@ class Device:
      if write:self.last_write_at=time.monotonic()
      self.command('shell','input','tap',(x+xx)//2,(y+yy)//2)
      return
+    if yy>bottom:
+     direction='down';unchanged=0;previous=None
+    elif y<=24:
+     direction='up';unchanged=0;previous=None
    signature=hashlib.sha256(ET.tostring(tree)).hexdigest()
    unchanged=unchanged+1 if signature==previous else 0;previous=signature
    if unchanged>=3:

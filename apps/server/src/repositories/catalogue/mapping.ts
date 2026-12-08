@@ -89,5 +89,6 @@ export function placeDocToRow(id: string, d: FirebaseFirestore.DocumentData): Pl
     image_url: d.imageUrl,
     description: d.description,
     data_quality: d.dataQuality,
+    ...(d.visitorInfoOverride?.verifiedAt && d.visitorInfoOverride?.sourceUrl ? {visitor_info_override:d.visitorInfoOverride} : {}),
   };
 }

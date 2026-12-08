@@ -8,7 +8,7 @@ public static class PresentationDpi {
 '@
 [PresentationDpi]::SetProcessDPIAware() | Out-Null
 $projectRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$outputDir=Join-Path $projectRoot 'artifacts/demo-presentation'
+$outputDir=Join-Path $projectRoot $(if($env:DEMO_DATASET -eq 'DEMO_RICH'){'artifacts/demo-rich/presentation'}else{'artifacts/demo-presentation'})
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 $ldHome=if($env:LDPLAYER_HOME){$env:LDPLAYER_HOME}else{'C:\LDPlayer\LDPlayer9'}
 $ld=Join-Path $ldHome 'ldconsole.exe'; $adb=Join-Path $ldHome 'adb.exe'

@@ -5,8 +5,8 @@
     "Express API + Socket.IO",
     "Auth + Firestore Emulator",
     "Gemini Discovery + Planner",
-    "255 automated tests",
-    "Local demonstration"
+    "Scoped regression evidence",
+    "Three-device demonstration"
   ],
   "edges": [
     [

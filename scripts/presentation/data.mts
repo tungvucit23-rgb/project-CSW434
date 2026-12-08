@@ -9,6 +9,7 @@ const {firestore,firebaseApp}=await import('../../apps/server/src/firebase/admin
 const {getAuth}=await import('firebase-admin/auth');
 const {Timestamp}=await import('firebase-admin/firestore');
 const fs=firestore(),auth=getAuth(firebaseApp());
+const presentationOutput=resolve(root,process.env.DEMO_DATASET==='DEMO_RICH'?'artifacts/demo-rich/presentation':'artifacts/demo-presentation');
 const command=process.argv[2],id=process.argv[3];
 const people=['owner','member-a','member-b'].map((role,i)=>({uid:'presentation-'+role,email:role+'@presentation.test',password:'DemoOnly!437',name:['Minh Anh','Hoàng Nam','Thảo Vy'][i],role:i===0?'OWNER':'MEMBER'}));
 let result:unknown;
@@ -19,12 +20,12 @@ if(command==='seed'){
   const ref=fs.doc('users/'+p.uid);
   if(!(await ref.get()).exists)await ref.set({name:p.name,email:p.email,avatarColor:['#5E3FA0','#347E64','#CB7B34','#4B6FA1','#B66287'][people.indexOf(p)],schemaVersion:1,createdAt:Timestamp.now(),updatedAt:Timestamp.now()});
  }
- await mkdir(resolve(root,'artifacts/demo-presentation'),{recursive:true});
- await writeFile(resolve(root,'artifacts/demo-presentation/accounts.json'),JSON.stringify(people,null,2));
+ await mkdir(presentationOutput,{recursive:true});
+ await writeFile(resolve(presentationOutput,'accounts.json'),JSON.stringify(people,null,2));
  result={status:'PASS',accounts:people.map(({password,...p})=>p),project};
 }else if(command==='reset-copy'){
  const source=fs.doc('groups/'+id),doc=await source.get();
- if(!doc.exists||!String(doc.get('name')).startsWith('[LIVE]'))throw Error('Owned live presentation group required');
+ if(!doc.exists||!(String(doc.get('name')).startsWith('[LIVE]')||(process.env.DEMO_DATASET==='DEMO_RICH'&&String(doc.get('name')).startsWith('[DEMO_RICH]'))))throw Error('Owned presentation fixture group required');
  const members=await source.collection('members').get();
  if(members.size!==3||members.docs.some(d=>!people.some(p=>p.uid===d.id)))throw Error('Expected exactly three presentation members');
  const copy=fs.collection('groups').doc();
@@ -45,6 +46,8 @@ if(command==='seed'){
 }else if(command==='personal'){
  const [uid,pid]=id.split('/');if(!people.some(p=>p.uid===uid))throw Error('Presentation identity required');
  const doc=await fs.doc('users/'+uid+'/personalItineraries/'+pid).get();result={exists:doc.exists,document:doc.data()};
+}else if(command==='visitor-info'){
+ const doc=await fs.doc('places/'+id).get();result={exists:doc.exists,visitorInfoOverride:doc.get('visitorInfoOverride')??null};
 }else if(command==='catalogue'){
  const docs=await fs.collection('places').where('cityId','==','dalat').get();
  const visible=docs.docs.filter(d=>d.get('catalogVisible')===true);

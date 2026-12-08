@@ -11,7 +11,7 @@ export function placeView(p: any) {
     openHour: p.open_hour, closeHour: p.close_hour, imageUrl: p.image_url, description: p.description, dataQuality: p.data_quality,
     geographyVerified: !!matched, sourceUrl: matched ? geo.sourceUrl : undefined,
     coordinateKind: matched ? geo.coordinateKind : undefined, sourceTimestamp: matched ? geo.sourceTimestamp : undefined,
-    visitorInfo: matched ? geo.visitorInfo : { entranceFeeVnd: null, openingHours: null, visitDurationMin: null, environmentEstimated: true, verifiedAt: null },
+    visitorInfo: matched ? (p.visitor_info_override?.sourceUrl && p.visitor_info_override?.verifiedAt ? p.visitor_info_override : geo.visitorInfo) : { entranceFeeVnd: null, openingHours: null, visitDurationMin: null, environmentEstimated: true, verifiedAt: null },
     planningAssumptions: { priceVnd: p.price_vnd, durationMin: p.duration_min, openHour: p.open_hour, closeHour: p.close_hour, verified: false },
   };
 }

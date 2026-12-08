@@ -27,6 +27,8 @@ const child = spawn(
       ALLOW_DEMO: "true",
       SEED_DEMO: "true",
       ENABLE_WORKER: "false",
+      AI_PROVIDER: "RULE_BASED",
+      GEMINI_API_KEY: "",
       OPENAI_API_KEY: "",
       WEATHERAPI_KEY: "",
       TOMORROW_API_KEY: "",

@@ -16,7 +16,8 @@ function run(args, env=demoEnv) {
     child.once('error',reject);child.once('exit',code=>code===0?resolvePromise():reject(Error('Child failed with code '+code)));
   });
 }
-await run(['--import','tsx','scripts/demo/seed.mts']);
+// Imported snapshots already contain the demo data; preserve them without reseeding.
+if(process.env.DEMO_IMPORTED!=='true')await run(['--import','tsx','scripts/demo/seed.mts']);
 const backend=spawn(node,['--import','tsx','src/index.ts'],{cwd:resolve(root,'apps/server'),env:demoEnv,windowsHide:true,stdio:'inherit'});
 process.on('exit',()=>backend.kill());
 backend.on('error',error=>{console.error(error.message);process.exit(1);});

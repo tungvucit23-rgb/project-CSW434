@@ -1,24 +1,15 @@
 \chapter{Introduction}
 \section{Project Overview}
-Đi Chung is a mobile application for planning individual and group day trips. Its central problem is the coordination of destination choices, schedules and budgets when several travelers participate in the same journey. A group organizer needs a shared plan, while each member needs a clear opportunity to express preferences and review changes. The application combines destination discovery, itinerary preparation and group decision making in one workflow.
-
-The implemented geographical scope covers Da Lat and Vung Tau. The visible catalogue contains 80 Da Lat destinations and 40 Vung Tau destinations. Geographic provenance is treated separately from tourism information: a coordinate matched to OpenStreetMap does not establish admission prices, opening hours or the location of an entrance. The interface retains Vietnamese labels and identifies unknown information rather than supplying unsupported facts.
+Đi Chung supports personal and group day trips in Da Lat and Vung Tau. Its catalogue contains eighty and forty visible destinations respectively. Matched map coordinates do not establish entrance locations, admission prices or opening hours; the application retains those distinctions.
 
 \section{Project Objectives}
-The project aims to reduce fragmented planning across messages and separate lists. Users can discover places, maintain a shared wishlist, prepare a constrained itinerary and decide whether to approve a proposal. Weather information provides additional context for indoor and outdoor activities. Recommendations explain the available evidence and identify whether their source is an external model or the rule-based engine.
+The application brings destination discovery, shared wishlists, explained recommendations and versioned proposals into one workflow. Independent members contribute preferences and vote. The backend persists changes before real-time distribution, and only majority approval changes the official itinerary.
 
-A second objective is consistency between independent clients. Changes are persisted through the backend before being communicated through Socket.IO. The official itinerary changes only after the required voting outcome; generating a candidate or reporting rain does not itself replace the approved plan. React Native and Expo provide the Android interface, while Express and Firebase support the implemented service boundary [1, 2, 3, 4].
-
-\clearpage
 \section{Target Users}
-The application supports individual travelers and members of a travel group. An individual traveler can browse destinations and maintain personal itineraries without appointing a group leader. Within a group, the leader organizes membership and prepares itinerary proposals. Active members contribute destinations, discuss choices and vote. These are application roles associated with a particular group; there is no independently demonstrated commercial administrator role.
-
-Students and groups of friends are plausible users because the implemented journeys concern short trips with shared preferences and a per-person budget. The software does not assume that every member has identical interests. Preferences are stored for individual members and used as inputs to the recommendation and planning services. Permission checks distinguish collaborative contribution from leadership operations such as transfer of ownership or dissolution.
+Individual travelers maintain personal schedules. Within a group, a leader organizes membership and prepares proposals, while active members contribute places, discuss alternatives and vote. Preferences remain individual rather than assuming that every traveler has identical interests.
 
 \section{Project Scope}
-The delivered environment consists of an Android release-variant APK, an Express backend and local Firebase Authentication and Firestore emulators. A Windows launcher restores a saved emulator dataset, starts services, verifies health, configures ADB reverse and opens the installed application. One LDPlayer instance and an independent browser client were used for collaboration testing. The APK contains its JavaScript bundle and does not require Expo Go or Metro during demonstration.
-
-The implemented scope includes accounts, place discovery, maps, recommendation generation, personal itineraries, group membership, wishlists, comments, itinerary versions, voting, weather information and in-app notifications. Hotel reservations, flight booking, payments and commercial transport services are outside the scope. Real Gemini execution is verified locally for Discovery and Planner. Production HTTPS deployment, Firebase Cloud acceptance, Firebase Performance Console evidence and verified FCM delivery remain outside the demonstrated result. These distinctions guide the evaluation in Chapter 5.
+React Native and Expo provide the Android interface; Express, Firebase Authentication, Firestore and Socket.IO support identity, persistence and collaboration [1, 2, 3, 4, 5]. The delivered APK embeds its JavaScript bundle and uses local emulators. The rich rehearsal uses exactly three independent LDPlayer devices. Production deployment, booking, payments, verified closed-app push and Performance Console acceptance remain outside this scope.
 
 \chapter{System Design}
 \section{System Architecture}
@@ -29,7 +20,6 @@ The verified configuration is local: API and Socket.IO use loopback port 4020, F
 
 A future cloud deployment would replace emulator endpoints and require server credentials, HTTPS, production signing and service acceptance. Its components are architectural intentions, not evidence that a Firebase Cloud deployment has been completed.
 
-\clearpage
 \section{Backend Architecture}
 Express routes define resource operations and delegate to business and repository modules. Authentication middleware resolves the current actor. Zod validates request shapes and constraints. Repository interfaces allow the domain services to retain consistent API responses while choosing Firestore or SQL-compatible implementations. This is an Express service architecture, not the ASP.NET layering used by the previous semester project [6].
 
@@ -37,7 +27,6 @@ Express routes define resource operations and delegate to business and repositor
 Domain modules include groups, collaboration, plans, users, weather and AI execution records. Authorization is applied to ownership or active membership as appropriate. Firestore transactions coordinate records whose correctness depends on a shared precondition, such as proposal eligibility or group revision. Durable outbox records retain the intent to emit an event after the state change is committed.
 
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/pipeline.pdf}\caption{Request and Response Pipeline}\end{figure}
-\clearpage
 \section{Mobile Application Architecture}
 The mobile workspace uses React components and an application context for authentication, navigation, selected group, loading state and cached domain data. A route-name switch chooses screen components. This custom navigation structure is visible in App.tsx; it should not be described as an independently installed navigation framework. Several route names select different modes of the same component.
 
@@ -46,7 +35,6 @@ An API adapter translates UI operations into server requests. The repository als
 
 Socket subscriptions update connection status and trigger scoped data refreshes. Map screens use a WebView-hosted Leaflet experience with destination markers and itinerary geometry. Notification selection can change the selected group and navigate to a relevant proposal, destination or detail view. Loading, error and empty states are explicit components rather than inferred successful data reads [1, 2, 5, 9].
 
-\clearpage
 \section{Database Design}
 \subsection{Database Technology}
 Firestore represents data as documents in collections and nested subcollections [4]. The mobile application accesses business data through Express, not through unrestricted client writes. Firebase Authentication supplies user identity, while the Admin SDK performs backend reads and writes. Security Rules and server authorization therefore address different boundaries: Admin SDK access still requires explicit membership and ownership checks in application code.
@@ -64,7 +52,6 @@ groups/\allowbreak{}\{gid\}/\allowbreak{}invitations & Invitation recipient and 
 groups/\allowbreak{}\{gid\}/\allowbreak{}wishlist & placeId, addedBy, createdAt & Place key prevents duplicate entries\\[5pt]
 plans/\allowbreak{}\{pid\}; votes/\allowbreak{}\{uid\} & Proposal, electorate, choice and deadline & Frozen voting eligibility\\[5pt]
 \hline\end{tabular}\end{table}
-\clearpage
 \subsection{Data Relationships}
 Relationships are carried through document identifiers and fields; Firestore does not enforce SQL foreign keys. The backend checks destination existence, city consistency and access to the enclosing group. Personal itineraries are stored beneath the owning user. Group plans are separate documents associated with a group, and a group field identifies the currently approved plan. This separates proposal history from the official itinerary.
 
@@ -80,7 +67,6 @@ outbox; uniqueKeys & Event intent and deduplication keys & Atomic domain writes 
 \hline\end{tabular}\end{table}
 Member preferences are stored in groups/\allowbreak{}\{gid\}/\allowbreak{}preferences/\allowbreak{}\{uid\}, with categories, environmentPreference and travelStyles. Saving preferences increments the group preferencesRevision. Additional records support provider quotas, worker leases and AI execution auditing. Cursor-based pagination and composite indexes support bounded reads where implemented. Emulator correctness tests establish adapter behavior, but they are not evidence of production-scale throughput or measured network latency.
 
-\clearpage
 \section{Database Structure Diagram}
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/database.pdf}\caption{Firestore Database Structure}\end{figure}
 Figure 2.5 is a conceptual document relationship diagram. Arrows indicate application references, not database-enforced joins. For example, a wishlist record belongs to a group and identifies an existing place, while each plan includes its group context and a voting subcollection. User notifications are nested below the recipient, allowing the API to retrieve the current user's notification stream.
@@ -88,8 +74,6 @@ Figure 2.5 is a conceptual document relationship diagram. Arrows indicate applic
 Membership transitions must preserve history while changing present access. Removing a member revokes access to the group workspace. The leader must transfer leadership before leaving a group that continues to exist. Dissolution is an explicit operation. These transitions are implemented at the business boundary and verified through API journeys instead of relying on visual hiding of buttons alone.
 
 Revision checks protect editing operations against stale writes. A personal itinerary update includes its expected revision; concurrent changes can be rejected rather than silently overwriting the newer document. Voting similarly rechecks the proposal and group constraints inside a transaction. Durable notifications, activity and outbox data link collaboration effects to the persisted operation.
-
-The local emulator snapshot contains Auth identities and Firestore records. STOP exports both services and START imports the latest valid snapshot. Temporary password recovery action codes are not part of this persistence guarantee. This distinction matters when interpreting a successful data restoration test: user profiles, passwords and itineraries were retained, while an expired or restarted recovery flow must be requested again.
 
 \chapter{System Implementation}
 \section{Technology Stack}
@@ -110,7 +94,6 @@ zod & 4.6.7 & Input and output validation\\[5pt]
 \hline\end{tabular}\end{table}
 Versions in Table 3.1 are resolved from the committed lockfile rather than the latest documentation releases. The demonstration host ran Node.js 24.18.0; the root manifest requires Node.js 22 or later. Leaflet 1.9.4 is bundled in the map source. Firebase Authentication and Firestore are services used through their SDKs and local emulators, not independently versioned application libraries [1–6, 9, 11, 12].
 
-\clearpage
 \section{Backend Implementation}
 \subsection{Backend Structure}
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/folders.pdf}\caption{Backend Project Structure}\end{figure}
@@ -141,7 +124,6 @@ Notifications & GET /\allowbreak{}notifications; PATCH /\allowbreak{}notificatio
 \hline\end{tabular}\end{table}
 Server validation limits input sizes and rejects invalid types, unsupported identifiers and inappropriate ownership. Error responses distinguish unavailable resources, authorization failures, validation errors and stale revisions. Endpoint existence alone does not prove that every deployment dependency is configured; external services are evaluated separately.
 
-\clearpage
 \subsection{Service and Business Logic}
 \begin{table}[!ht]\centering\caption{Main Service Responsibilities}\small\begin{tabular}{p{0.28\linewidth}p{0.64\linewidth}}\hline
 \textbf{Service} & \textbf{Business responsibility}\\\hline
@@ -159,7 +141,6 @@ For three eligible voters, approval requires two affirmative votes. Eligibility 
 \subsection{Data Access and Validation}
 Firestore transactions re-read documents that determine authorization and consistency before committing a change. Deterministic document keys and unique-key records guard operations that would otherwise create duplicates. The API enforces ownership even when the UI offers no visible unauthorized action. Contract and emulator tests compare returned domain objects across adapters and exercise stale or concurrent operations.
 
-\clearpage
 \section{Authentication and Authorization}
 The Firebase client SDK signs in with email and password and manages token renewal [3]. Native session data is persisted through a SecureStore-backed Firebase persistence adapter. The application keeps a session handle rather than treating a historical ID token as permanently valid. The request layer obtains the current token and retries once with forced refresh for the relevant authentication failure path.
 
@@ -178,7 +159,6 @@ Changing a password requires reauthentication with the authoritative account ema
 
 After restarting the entire Auth Emulator, a client may need to sign in again even when the exported identity has been restored. Closing only the APK while the backend remains active preserved the native session. Firebase Performance Monitoring configuration exists in the repository, but no verified Cloud Console measurements are available for this demonstration [10].
 
-\clearpage
 \section{Frontend–Backend Integration}
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/integration.pdf}\caption{Frontend–Backend Integration Flow}\end{figure}
 Adding a destination to a group wishlist illustrates the integration boundary. The user selects a real catalogue place. The API request carries the authenticated actor and place identifier. The backend validates active membership and place compatibility, persists the wishlist entry and records associated effects. The response updates the initiating client, while the event signals independent authorized clients to retrieve current state.
@@ -189,7 +169,6 @@ The mobile data layer retains Mock and API adapters to support UI development. F
 
 Contract preservation is important because the repository contains both Firestore and SQL adapters. Mapping functions retain the response shape expected by the existing mobile screens. Catalogue provenance fields accompany location data, and personal itinerary revisions accompany editable documents. The backend migration therefore does not require replacing the application's visible design.
 
-\clearpage
 \section{AI Implementation}
 \subsection{AI Destination Discovery}
 Discovery accepts city, date, start time, duration, budget, activity categories, travel styles and preferred place IDs. It builds candidates from existing Firestore catalogue records and excludes destinations without matched coordinates. The model receives those candidates, group preferences and weather facts, and selects and ranks real IDs. It also chooses controlled explanation facts. This is model participation in destination selection, rather than rewriting a completed rule-based ranking. Known admission data remains distinct from planning assumptions.
@@ -199,34 +178,34 @@ The planner sends wishlist destinations, member preferences, budget, visit durat
 
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/ai.pdf}\caption{AI Recommendation and Itinerary Generation Workflow}\end{figure}
 \subsection{AI Validation and Fallback}
-The hybrid architecture retains OpenAI [7] and adds Gemini structured JSON output [13]. Backend environment variables select OPENAI, GEMINI or RULE\_BASED. Keys exist only in the ignored server file apps/\allowbreak{}server/\allowbreak{}.env.ai.local, never in the APK. Schema, identifier, timing, travel, cost, weather-fact and explanation validation run before adoption. One repair attempt receives the rejected candidate and concrete constraints. Two bounded attempts, timeout, concurrency limits and sanitized status codes prevent indefinite loading. Metadata records provider, actual model, execution time and validation result. Missing keys, network failures, quota errors or invalid output produce explicitly labelled RULE\_BASED fallback.
+The hybrid architecture retains OpenAI [7] and adds Gemini structured JSON output [13]. Backend environment variables select OPENAI, GEMINI or RULE\_BASED. Keys exist only in the ignored server file apps/\allowbreak{}server/\allowbreak{}.env.ai.local, never in the APK. Schema, identifier, timing, travel, cost, weather-fact and explanation validation run before adoption. One repair attempt receives the rejected candidate and concrete constraints. Bounded validation repair, at most three transport attempts per model, a shared request deadline, jitter and concurrency limits prevent indefinite loading. Metadata records provider, actual model, execution time and validation result. Missing keys, network failures, quota errors or invalid output produce explicitly labelled RULE\_BASED fallback.
 
 \subsection{Real AI Acceptance Evidence}
-Authenticated model listing and actual requests confirmed gemini-3.5-flash-lite on 7 December 2026. Live Discovery cases covered nature, food, low and high budgets, mixed preferences and simulated rain. Group and personal Planner API calls persisted valid two-place schedules in 3506 ms and 1609 ms respectively. These are real external model calls; local HTTP doubles are counted only as contract tests. The final native Discovery screenshot shows GEMINI and 4569 ms. Its separately labelled indoor comparison remains rule-based and is not counted as another AI result.
+The opt-in DEMO\_RICH rehearsal on 8 December 2026 used exactly three LDPlayer devices and three independent Firebase sessions. The group had distinct nature, cafe and cultural preferences, a prepared wishlist of eleven sourced destinations and three additions through the native UI. Only the owner requested AI. The prepared group and membership are identified as fixtures; scene three does not claim live creation.
 
-The native Planner generated a valid two-stop schedule in 2117 ms, choosing dalat-03 before dalat-01. The leader voted on LDPlayer and an independent browser member supplied the second YES vote. Firestore confirmed APPROVED, two of three votes, and the same official plan ID. The three updated gallery captures show Discovery, the model-generated map and approved voting. Earlier captures retain their historical rule-based labels; no generated interface images are used.
+Discovery returned valid Gemini recommendations that were read from the actual native result. Planner produced three proposals with different destination sets. Options B and C passed the existing schema, timing, budget, travel and weather validation with actual Gemini output. Option A retained the explicit RULE\_BASED source after model validation failed. The official itinerary uses valid Gemini Option C. Verified outputs used gemini-3.5-flash-lite; request IDs, status, timing, tokens and transport attempts remain in the acceptance record.
 
-An invalid fixture credential caused actual Google HTTP 400 and safe fallback. Earlier six-place outputs failed timing or weather rules and were rejected. The final full run passed seven of eight real generations and both infeasibility checks: food received Gemini 3.5 HTTP 503 and fell back, despite passing earlier. That aggregate remains BLOCKED. Both feature integrations are REAL AI VERIFIED locally; this does not imply every generation succeeds. Five-device Presenter rehearsal remains blocked pending its automation source. Raw run evidence and limitations are indexed in docs/\allowbreak{}qa/\allowbreak{}REAL\_AI\_ACCEPTANCE.md.
-
-\begin{table}[!ht]\centering\caption{Real Gemini Acceptance Cases}\small\begin{tabular}{p{0.25\linewidth}p{0.3\linewidth}p{0.13\linewidth}p{0.24\linewidth}}\hline
-\textbf{Scenario} & \textbf{Observed result} & \textbf{Time (ms)} & \textbf{Evidence scope}\\\hline
-Nature discovery & GEMINI /\allowbreak{} VALID & 2719 & Latest full run\\[5pt]
-Food discovery & GEMINI /\allowbreak{} VALID earlier; HTTP 503 fallback later & 3593 earlier & Repeatability limitation\\[5pt]
-Low budget & GEMINI /\allowbreak{} VALID & 2823 & Latest full run\\[5pt]
-High budget & GEMINI /\allowbreak{} VALID & 3196 & Latest full run\\[5pt]
-Mixed preferences & GEMINI /\allowbreak{} VALID & 3252 & Latest full run\\[5pt]
-Rain /\allowbreak{} indoor & GEMINI /\allowbreak{} VALID & 2219 & Simulated weather\\[5pt]
-Group Planner & GEMINI /\allowbreak{} VALID & 1630 & Two-place wishlist\\[5pt]
-Personal Planner & GEMINI /\allowbreak{} VALID & 1514 & Persisted itinerary\\[5pt]
-Infeasible Discovery & Safe empty result & 2 & Valid late time window\\[5pt]
-Infeasible Planner & HTTP 422: NO\_FEASIBLE\_PLAN & Not applicable & No invalid plan adopted\\[5pt]
+\begin{table}[!ht]\centering\caption{DEMO\_RICH Native Planner Results}\small
+\begin{tabular}{p{.16\linewidth}p{.10\linewidth}p{.23\linewidth}p{.15\linewidth}p{.24\linewidth}}\hline
+Option & Stops & Est. VND/person & Minutes & Actual source\\\hline
+Option A & 6 & 260,000 & 665 & RULE\_BASED \\[4pt]
+Option B & 5 & 180,000 & 340 & GEMINI \\[4pt]
+Option C & 5 & 140,000 & 660 & GEMINI \\[4pt]
 \hline\end{tabular}\end{table}
-\clearpage
+
+Costs are planning estimates; missing source admission data is not treated as verified. Exact returned model versions and generation timings remain in the acceptance record. Group-preference category/style matches, timelines and sourced route coordinates are recorded for all three options.
+
+All ten scenes completed in 438.89 seconds with zero automation errors and zero scene retries: nine PASS and scene five FALLBACK because one alternative used rules. The selected official itinerary contains 5 stops. Hoàng Nam voted NO, Thảo Vy voted YES and Minh Anh voted YES last; backend majority voting applied the proposal. A separately labelled rain proposal remained pending and did not replace the official itinerary. Hoàng Nam's personal itinerary retained its reordered stops and revision two after reopening the app.
+
+Real-AI feature acceptance requires valid real-model Discovery and the selected Planner output to be used in the native app. Both are verified; this does not claim that every alternative came from AI. All alternative source labels remain unchanged. The earlier stricter report requiring every proposal to be real AI is retained with the diagnostic evidence.
+
+The configured model metadata and a diagnostic inference both returned HTTP 200. Native Discovery evidence records actual HTTP 503 followed by HTTP 200 and a validated result. Controlled HTTP 503 tests verified at most three attempts, exponential backoff with jitter and a shared request deadline. An optional alternate Gemini model is used only after metadata confirms generateContent support; it is not enabled by default. RULE\_BASED remains the explicit final fallback. Metadata availability alone is not real-AI acceptance. Diagnostic rehearsals with recovered UI failures are retained separately and are not reported as uninterrupted runs.
+
 \section{Real-time Collaboration and Weather Integration}
 \begin{figure}[!ht]\centering\includegraphics[width=\linewidth]{assets/diagrams/realtime.pdf}\caption{Real-time Multi-user Synchronization}\end{figure}
 Socket.IO authenticates clients and restricts group room access to authorized members [5]. Collaboration includes wishlist changes, comments, proposal and voting updates, official itinerary changes and notification refreshes. A durable outbox records event intent alongside the business change. Reconnection and REST refresh recover the current state when an event is missed.
 
-The verified multi-user environment used account A on LDPlayer and account B in a separate browser session. It did not use five Android devices. Native and browser interaction produced a majority-approved proposal and both clients read the same official plan. This is evidence of cross-client consistency under the local test conditions, not a measurement of performance at scale.
+The rich rehearsal used Minh Anh, Hoàng Nam and Thảo Vy on three independent LDPlayer devices. Member contributions and votes appeared on the owner handset through committed updates. All three clients read the same official plan after backend majority approval. Earlier LDPlayer/browser checks remain historical evidence. These are local consistency observations, not production-scale performance measurements.
 
 Weather adapters support provider-aware forecasts, missing data, rain windows and quota controls. WeatherAPI documentation describes one configured external API family [8]. Local demonstrations use explicitly labelled simulated weather for the rain scenario. Unknown or stale forecasts are not interpreted as clear weather. Rain reports and forecast verification have separate validation rules, and simulated checks are distinguishable from live observations.
 
@@ -242,104 +221,47 @@ The route registry contains 41 named routes. Inspection of the rendering switch 
 Figures 4.2–4.8 contain genuine ADB captures from the running Android APK. The manifest identifies route or mode, device and capture method. Recommendation results and personal-editor subviews are not counted as additional top-level screen families.
 
 \section{Application Navigation and Screenshots}
-The galleries follow accounts, discovery, planning and collaboration. Screenshots retain their portrait aspect ratio and Vietnamese interface. Intentional placeholders indicate unavailable destination photographs. Weather verification and alert views retain their genuine no-data state rather than inventing observations.
-
+Selected native views cover the principal workflows. Rich captures identify their run and device in the manifest; unrelated historical views retain their original provenance.
 \begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/24_login.png}\\[3pt]{\footnotesize Login}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/25_register.png}\\[3pt]{\footnotesize Registration}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/26_forgotPassword.png}\\[3pt]{\footnotesize Password recovery request}\end{minipage}\par\vspace{12pt}
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/24_login.png}\\[3pt]{\footnotesize Authentication}\end{minipage}\hfill
 \begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/11_home.png}\\[3pt]{\footnotesize Home overview}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/13_profile.png}\\[3pt]{\footnotesize User profile}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/14_editProfile.png}\\[3pt]{\footnotesize Edit profile}\end{minipage}\par\vspace{12pt}
-\caption{Authentication, Home and Profile Screens}\end{figure}
-\clearpage
-\begin{figure}[!ht]\centering
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/13_profile.png}\\[3pt]{\footnotesize User profile}\end{minipage}\par\vspace{12pt}
 \begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/20_discover.png}\\[3pt]{\footnotesize Destination discovery}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/36_filters.png}\\[3pt]{\footnotesize Destination filter controls}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/21_map.png}\\[3pt]{\footnotesize Interactive destination map}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/39_placeDetail.png}\\[3pt]{\footnotesize Destination details and provenance}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/22_recommendationsSetup.png}\\[3pt]{\footnotesize Destination recommendation setup}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/23_recommendationsResult.png}\\[3pt]{\footnotesize Gemini destination recommendations}\end{minipage}\par\vspace{12pt}
-\caption{Destination Discovery and Recommendation Screens}\end{figure}
-\clearpage
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/21_map.png}\\[3pt]{\footnotesize Destination map}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/01_dashboard.png}\\[3pt]{\footnotesize Rich group dashboard}\end{minipage}\par\vspace{12pt}
+\caption{Native workflow views 1}\end{figure}\clearpage
 \begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/19_personal.png}\\[3pt]{\footnotesize Personal itineraries}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/37_personalEditor.png}\\[3pt]{\footnotesize Saved personal itinerary editor}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/08_aiSetup.png}\\[3pt]{\footnotesize Itinerary planner setup}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/09_timeline.png}\\[3pt]{\footnotesize Approved group timeline}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/30_itineraryMap.png}\\[3pt]{\footnotesize Gemini group itinerary map}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/38_planItem.png}\\[3pt]{\footnotesize Itinerary stop details}\end{minipage}\par\vspace{12pt}
-\caption{Personal and Group Itinerary Screens}\end{figure}
-\clearpage
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/39_placeDetail.png}\\[3pt]{\footnotesize Sourced destination details}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/41_reviews.png}\\[3pt]{\footnotesize Private DEMO group reviews}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/05_wishlist.png}\\[3pt]{\footnotesize Fourteen-point wishlist}\end{minipage}\par\vspace{12pt}
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/42_discussion.png}\\[3pt]{\footnotesize DEMO and live discussion}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/02_members.png}\\[3pt]{\footnotesize Three group members}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/04_groupPreferences.png}\\[3pt]{\footnotesize Individual preferences}\end{minipage}\par\vspace{12pt}
+\caption{Native workflow views 2}\end{figure}\clearpage
 \begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/12_groups.png}\\[3pt]{\footnotesize My travel groups}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/27_createGroup.png}\\[3pt]{\footnotesize Create a travel group}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/28_joinGroup.png}\\[3pt]{\footnotesize Join by invitation code}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/01_dashboard.png}\\[3pt]{\footnotesize Group dashboard}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/02_members.png}\\[3pt]{\footnotesize Group members}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/03_invite.png}\\[3pt]{\footnotesize Invite a member}\end{minipage}\par\vspace{12pt}
-\caption{Group Formation and Membership Screens}\end{figure}
-\clearpage
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/23_recommendationsResult.png}\\[3pt]{\footnotesize Gemini Discovery result}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/08_aiSetup.png}\\[3pt]{\footnotesize Planner setup}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/10_proposal.png}\\[3pt]{\footnotesize Selected Gemini proposal}\end{minipage}\par\vspace{12pt}
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/29_history.png}\\[3pt]{\footnotesize Alternative comparison}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/40_vote.png}\\[3pt]{\footnotesize Two YES and one NO}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/09_timeline.png}\\[3pt]{\footnotesize Official itinerary}\end{minipage}\par\vspace{12pt}
+\caption{Native workflow views 3}\end{figure}\clearpage
 \begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/04_groupPreferences.png}\\[3pt]{\footnotesize Member preferences}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/05_wishlist.png}\\[3pt]{\footnotesize Collaborative wishlist}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/10_proposal.png}\\[3pt]{\footnotesize Itinerary proposal}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/40_vote.png}\\[3pt]{\footnotesize Approved Gemini proposal}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/29_history.png}\\[3pt]{\footnotesize Itinerary version history}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/07_activity.png}\\[3pt]{\footnotesize Activity history}\end{minipage}\par\vspace{12pt}
-\caption{Collaboration and Voting Screens}\end{figure}
-\clearpage
-\begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/31_weather.png}\\[3pt]{\footnotesize Weather overview}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/32_providers.png}\\[3pt]{\footnotesize Forecast providers}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/33_alerts.png}\\[3pt]{\footnotesize Weather alerts}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/34_rainReport.png}\\[3pt]{\footnotesize Location-based rain report}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/35_verification.png}\\[3pt]{\footnotesize Forecast verification}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/18_notifications.png}\\[3pt]{\footnotesize Notification centre}\end{minipage}\par\vspace{12pt}
-\caption{Weather and Notification Screens}\end{figure}
-\clearpage
-\begin{figure}[!ht]\centering
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/06_budget.png}\\[3pt]{\footnotesize Group budget}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/15_changePassword.png}\\[3pt]{\footnotesize Change password}\end{minipage}\hfill
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/16_settings.png}\\[3pt]{\footnotesize Application settings}\end{minipage}\par\vspace{12pt}
-\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/17_help.png}\\[3pt]{\footnotesize Help and AI principles}\end{minipage}\hfill
-\caption{Account, Support and Budget Screens}\end{figure}
-\clearpage
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/30_itineraryMap.png}\\[3pt]{\footnotesize Approved route map}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/31_weather.png}\\[3pt]{\footnotesize DEMO weather}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/33_alerts.png}\\[3pt]{\footnotesize Weather adaptation alert}\end{minipage}\par\vspace{12pt}
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/19_personal.png}\\[3pt]{\footnotesize Personal itinerary samples}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/37_personalEditor.png}\\[3pt]{\footnotesize Saved revision two}\end{minipage}\hfill
+\begin{minipage}[t]{.31\linewidth}\centering\includegraphics[width=\linewidth,height=.335\textheight,keepaspectratio]{assets/screenshots/18_notifications.png}\\[3pt]{\footnotesize Persisted notifications}\end{minipage}\par\vspace{12pt}
+\caption{Native workflow views 4}\end{figure}\clearpage
 \section{Application Screens}
-\subsection{Authentication and Account Screens}
-Login establishes a Firebase session for a registered user. Registration collects a display name, email and password. Password recovery submits a request without revealing whether an arbitrary address exists. In the emulator, the request generates an action code but no real message is delivered to a mailbox. The application does not include a separately verified native email-reset completion screen; the report therefore does not invent one.
+Authentication uses independent Firebase sessions. Profile and recovery views remain available; emulator recovery does not imply delivery to a real mailbox. The rich journey keeps the three presentation identities unchanged.
 
-The profile view presents the authenticated account and provides access to editing, password change, settings and help. Editing changes the display name and avatar color. Password change requires the current password and confirmation of a different new password, then directs the user to sign in again. These actions were exercised with a separate test identity so that the three prepared demonstration accounts remained unchanged.
+Discovery combines search, category and environment filters with sourced map markers. Destination details distinguish unknown visitor information from planning assumptions. Private group ratings and comments use the selected group's membership; the community fixture never supplies scores to the three-member trip.
 
-\subsection{Home and Destination Discovery Screens}
-Home introduces personal and group journeys and provides shortcuts to maps and planning. Discovery selects Da Lat or Vung Tau, searches place names and applies activity or environment filters. Place details explain source quality, unknown visitor information and group contribution actions. Map markers are restricted to matched coordinates; an explicit message accounts for Vung Tau destinations that remain visible in the list but are not mapped.
+Recommendation and planning views retain actual provider labels. Three alternatives can be inspected, with pairwise comparison of duration, estimated cost and destinations. A proposal becomes official only through the frozen electorate and backend majority rule. The rain adaptation remains pending until voted on.
 
-The verified catalogue has 80 visible Da Lat records and 40 visible Vung Tau records. Twenty-three Vung Tau records have matched OpenStreetMap coordinates; seventeen remain unverified. A bounding-box centre is not necessarily an entrance. The map labels and source statements prevent the visual precision of a marker from being mistaken for verified accessibility, admission cost or operating conditions [9].
-
-\clearpage
-\subsection{AI and Personal Itinerary Screens}
-Destination recommendation setup accepts the travel window, per-person budget and interests. Results present the recommendation source, candidate destinations and explanations. RULE\_BASED appears explicitly when the commercial provider is unavailable. Users can inspect recommendations on the map and carry selected destinations into a planning workflow. Setup and result are distinct states within the recommendation experience, not two additional top-level route families.
-
-The itinerary planner works from the group's dates, budget and desired places. Its output is presented as a timeline and an itinerary map. The group proposal remains subject to voting. A personal itinerary instead belongs to its creator and supports saving, reopening, reordering or replacing destinations and adjusting durations. The native acceptance exercise edited a saved itinerary and read it back from Firestore after a complete system restart.
-
-\subsection{Group Management Screens}
-My Groups lists the current user's trips. Create Group defines the city, date, daily window, budget and mode. A group dashboard brings together members, wishlist, official plan and pending proposals. Invitation actions target an existing account and require acceptance by the recipient. Membership views expose leader-only transfer and removal actions; confirmation is required before disruptive transitions such as leaving or dissolution.
-
-Preferences belong to a user within a group. A member selects categories, travel styles and environment preference, then saves them for recommendation input. These preferences do not grant authority to change the official itinerary. Group-specific permissions remain enforced at the backend even if a client attempts an action outside the visible screen controls.
-
-\clearpage
-\subsection{Collaboration and Voting Screens}
-The wishlist is a shared set of destination choices. Comments attach discussion to an appropriate place or proposal so that decisions can be reviewed in context. Proposal views explain engine source, estimated schedule and voting state. History preserves earlier versions, and comparison helps users inspect time, destination and cost differences without silently replacing the official plan.
-
-Voting records one eligible user's decision under the proposal's captured electorate. The interface shows progress toward the strict-majority threshold. Approval updates the official itinerary and creates notification effects for the relevant recipients. Proposal deadlines and changed constraints can prevent an old option from being adopted; the demonstration guide therefore instructs presenters to generate a fresh proposal.
-
-\subsection{Weather and Notification Screens}
-Weather overview presents forecast context and uncertainty. Hourly views expose the daily sequence; provider views explain which sources contributed data. Radar shows available past frames, while rain-report and verification views support observations and evaluation. Local rain examples are labelled DEMO. Missing forecasts are not shown as a confirmed absence of rain, and weather information is not a safety guarantee.
-
-Notifications identify invitations, collaboration changes and planning outcomes. Selecting a record marks it read and navigates according to its entity context. Notification detail is used when the event has no more specific destination. These screens demonstrate in-app communication; they do not establish background FCM delivery.
-
-\subsection{Profile and Settings Screens}
-Settings identifies the API connection and offers local demonstration account switching where enabled. Help explains the intended workflow and limitations of AI and weather information. The photographed build uses the API environment, while mock-mode controls remain developer tools. The interface is not redesigned for the report, and the original Vietnamese content is preserved.
+The personal editor supports multiple saved itineraries, ordered stops and revision-checked saves. Native reopening confirms revision two rather than relying on an unsaved frontend draft. Weather and notification screens identify simulated data and retain persisted group effects. Closed-app FCM delivery and production monitoring are outside the accepted scope.
 
 \chapter{Results and Conclusion}
 \section{Project Results}
@@ -348,35 +270,26 @@ The project integrates an installable Android application, an Express service an
 
 The acceptance artifact is APK version 1.0.0, version code 1, with embedded JavaScript and arm64-v8a and x86\_64 libraries. It was installed and opened on LDPlayer 9 running Android 9. ADB reverse was tested for the API and Auth Emulator rather than assuming the network configuration of a different Android emulator. The local launcher checks services before opening the application.
 
-The source baseline is release/\allowbreak{}final-sprint at fdcfc4557b6b07e854e13cb4c4561295f5ab988d, followed by the AI integration working-tree changes tested on 7 December 2026. The current APK SHA-256 is prefix d059e08edcf1ec0e; the full digest is recorded in REPORT\_QA.json. Historical screenshots and baseline QA evidence remain identifiable; the three AI gallery replacements use the current APK. Local acceptance does not imply production or five-device approval.
+The rich work continues release/\allowbreak{}final-sprint from f2f3a3c. The unchanged native APK SHA-256 begins 6981379e128a1421; full evidence is recorded in REPORT\_QA.json. Rich captures identify their device, run and dataset. Historical screenshots remain identifiable. Local acceptance does not imply production readiness.
 
-\clearpage
 \section{System Testing and Evaluation}
-\begin{table}[!ht]\centering\caption{Summary of Testing Results}\small\begin{tabular}{p{0.23\linewidth}p{0.24\linewidth}p{0.28\linewidth}p{0.17\linewidth}}\hline
-\textbf{Category} & \textbf{Environment} & \textbf{Result} & \textbf{Status}\\\hline
-Server unit tests & Node.js /\allowbreak{} TypeScript & 112 passed; 56 emulator tests run separately & PASS\\[5pt]
-Mobile unit tests & Node.js /\allowbreak{} TypeScript & 87 passed & PASS\\[5pt]
-Firestore tests & Dedicated test emulator & 48 passed & PASS\\[5pt]
-Firebase Auth tests & Dedicated test emulator & 8 passed & PASS\\[5pt]
-Business API journeys & Local demo API /\allowbreak{} Firestore & 8 passed & PASS\\[5pt]
-Route rendering & Browser /\allowbreak{} real local API & 41 routes rendered & PASS\\[5pt]
-Native acceptance & LDPlayer /\allowbreak{} final APK & Main workflow evidence & PASS, scoped\\[5pt]
-Type checks & Mobile and server & Completed without errors & PASS\\[5pt]
-Persistence rehearsal & STOP then START & Identity, groups and edited personal data retained & PASS\\[5pt]
-Runtime logs & Captured Android Logcat & No crash in captured scope & PASS, scoped\\[5pt]
-\hline\end{tabular}\end{table}
-The automated total is 255 passed unit and emulator tests: 112 server, 87 mobile, 48 Firestore and 8 Auth. Route rendering, HTTP journeys, four OpenAI contract checks and eight Discovery contract checks are reported separately. Fifty-six emulator tests skipped in the ordinary server command were executed in dedicated environments and are not counted twice. Both TypeScript workspaces passed after the AI changes. Provider doubles never count as real-AI acceptance.
+Latest validation includes 116 passing server tests (56 emulator-only cases skipped in that command), 49 passing isolated Firestore tests, 13 provider resilience tests and 21 controller safety tests. The targeted final suite passed 76 cases; it overlaps the other suites and is not added to a unique total. Both TypeScript workspaces passed. Earlier mobile tests and route sweeps remain historical evidence, not new rich-run measurements.
 
-Native checks include account operations, maps, recommendation generation, planning, persistence and group workflows. Independent LDPlayer and browser clients exercised invitation acceptance, majority approval and shared official-plan visibility. This supports the demonstrated collaboration behavior. It does not establish five-device Android rehearsal, exhaustive operation of every control on 41 routes, statistical model accuracy or production load capacity.
+The rich corpus contains 30 demo identities, 564 group-scoped destination scores and 296 comments across the active and retained diagnostic rich groups. Existing baseline identities and data are preserved. The main group remains exactly three people, so its ratings never include community-group votes. Every rating aggregate was recalculated from stored votes and compared with the database sum and count. Synthetic content is labelled DEMO; it makes no unverified first-hand travel claims.
 
-\clearpage
+Catalogue coverage remains eighty Da Lat and forty Vung Tau destinations. Seventeen Vung Tau markers without matched provenance are excluded from the main demonstration. Unknown fees, hours and durations retain missing-data status; planning estimates remain labelled. Crazy House visitor information was checked against its official page on 8 December. Conflicting museum opening hours remain unknown. Three licensed archival photographs are cached locally with author and licence attribution [14--16]; other photos remain unknown. Actual JPEG byte checks and conditional HTTP 304 responses verified caching.
+
+Real feedback pagination returned twenty then ten comments without overlap. Interleaved reads of a retained baseline group and the rich community group had median response times of 36.74 ms and 43.41 ms respectively, with eleven measured samples after a warm-up. Their page sizes were one and twenty comments. This is a same-host fixture comparison, not a controlled before/after device FPS study, a production load test or Firebase Performance Console evidence. Raw timings and response sizes are retained.
+
+Native screenshots come directly from the APK on LDPlayer. The report keeps the SportHub reference typography, A4 geometry and screenshot grids within the requested twenty-to-thirty-page budget. Backup, reset-on-copy and actual emulator export/import results are recorded separately from generation and voting evidence.
+
 \begin{table}[!ht]\centering\caption{Course Requirement Evaluation}\small\begin{tabular}{p{0.26\linewidth}p{0.43\linewidth}p{0.23\linewidth}}\hline
 \textbf{Requirement} & \textbf{Implementation evidence} & \textbf{Evaluation}\\\hline
 At least 20 screens & 41 route states; 29 top-level screen component families; native galleries & PASS for source inventory; native coverage scoped\\[5pt]
 Firebase main database & Firestore catalogue/\allowbreak{}core and emulator persistence & PASS local; Cloud NOT VERIFIED\\[5pt]
 Firebase Authentication & SDK sessions, verified tokens and native account checks & PASS local\\[5pt]
 Bidirectional real time & Socket.IO rooms, membership checks and independent clients & PASS local\\[5pt]
-Queries, paging and caching & Repository cursors, indexes and catalogue caching & PARTIAL: no scale benchmark\\[5pt]
+Queries, paging and caching & Repository cursors, indexes and catalogue caching & Scoped local API comparison; no production load test\\[5pt]
 Firebase Performance Monitoring & Native configuration; no Console trace acceptance & NOT VERIFIED\\[5pt]
 Two AI-powered features & Discovery and Planner with provider integration and validated fallback & PASS local: real Gemini for both features\\[5pt]
 Android application & Release-variant APK on LDPlayer Android 9 & PASS local\\[5pt]
@@ -388,13 +301,12 @@ The official requirements PDF is titled Advanced Mobile Programming: Project Req
 \subsection{Limitations}
 The verified system is a local demonstration rather than a production deployment. Firebase Cloud, production HTTPS, production signing and FCM acceptance are not established. Real Gemini execution is verified for both features, but strict validation still rejects some schedules, particularly earlier larger-wishlist trials. External weather, map tiles and photographs depend on network providers; some visitor information and coordinates remain unverified. The group re-selection loading issue discovered during historical report capture has been fixed in the AI APK, with 87 mobile regression tests passing. Five-device Presenter Mode is still unverified.
 
-\clearpage
 \subsection{Future Work}
 A production-oriented continuation should deploy a protected HTTPS backend and a dedicated Firebase Cloud project, apply least-privilege credentials, verify indexes and rules, and measure actual Firebase Performance traces. Authentication, notifications and data restoration should be accepted again against that deployment. Additional physical Android devices would broaden compatibility evidence beyond the demonstrated emulator configuration.
 
 Following successful real-AI execution, a larger repeatable dataset should evaluate model quality and multi-stop reliability. This should separate provider validity, grounding, constraint satisfaction and user usefulness. Optimization can incorporate verified entrances, opening hours, admission costs and realistic travel times. Additional cities require the same provenance discipline as the existing catalogue. Free-tier availability and quota must be checked for the presenting account rather than inferred from model listing.
 
-Weather development should distinguish forecast coverage from verified observations and evaluate alerts against later outcomes. Background push notifications, clearer offline behavior and robust recovery from interrupted requests are practical improvements. These are future tasks; their inclusion here does not imply that the current demonstration has already passed production acceptance.
+Future deployment should evaluate forecasts against later observations and improve background delivery, offline behavior and interrupted-request recovery. These remain unverified production tasks.
 
 \section{Conclusion}
 Đi Chung demonstrates a mobile solution for organizing personal and collaborative day trips. The application brings destination discovery, explained recommendations, itinerary editing and group decisions into a shared workflow. React Native and Expo provide the Android client, while Express, Firebase Authentication and Firestore support identity, business rules and persisted data. Socket.IO connects independent clients to changes in the same group workspace.
@@ -405,7 +317,7 @@ The project result is supported by automated tests, native Android evidence, cro
 
 \clearpage
 \chapter*{References}\addcontentsline{toc}{chapter}{References}
-\begin{enumerate}
+\begin{enumerate}\small\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
 \item React Native. Introduction. [Online]. Available: \url{https://reactnative.dev/docs/getting-started}. Accessed: 7 December 2026.
 \item Expo. Expo Documentation. [Online]. Available: \url{https://docs.expo.dev/}. Accessed: 7 December 2026.
 \item Firebase. Firebase Authentication. [Online]. Available: \url{https://firebase.google.com/docs/auth}. Accessed: 7 December 2026.
@@ -419,4 +331,7 @@ The project result is supported by automated tests, native Android evidence, cro
 \item Microsoft. TypeScript Documentation. [Online]. Available: \url{https://www.typescriptlang.org/docs/}. Accessed: 7 December 2026.
 \item Node.js. Node.js Documentation. [Online]. Available: \url{https://nodejs.org/api/}. Accessed: 7 December 2026.
 \item Google. Gemini Structured Outputs. [Online]. Available: \url{https://aistudio.google.com/docs/structured-output}. Accessed: 7 December 2026.
+\item Wikimedia Commons. Tu, CC BY 2.0. Archival photograph. \url{https://commons.wikimedia.org/wiki/File:Xuan_Huong_Lake.jpg}. Accessed: 8 December 2026.
+\item Wikimedia Commons. saka-san, CC BY-SA 1.0. Archival photograph. \url{https://commons.wikimedia.org/wiki/File:Da_Lat_Railway_Station_01.jpg}. Accessed: 8 December 2026.
+\item Wikimedia Commons. Kelisi, CC BY-SA 3.0. Archival photograph. \url{https://commons.wikimedia.org/wiki/File:HangNgaCrazyHouse1.jpg}. Accessed: 8 December 2026.
 \end{enumerate}

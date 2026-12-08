@@ -25,6 +25,7 @@ export type PlaceRow = {
   image_url: string;
   description: string;
   data_quality: string;
+  visitor_info_override?: { entranceFeeVnd: number | null; openingHours: string | null; visitDurationMin: number | null; environmentEstimated: boolean; verifiedAt: string; sourceUrl: string; note?: string };
 };
 export type PlaceFilter = {
   cityId?: string;

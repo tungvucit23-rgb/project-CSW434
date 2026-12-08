@@ -102,7 +102,30 @@ try {
       const cli=firebaseCli();
       exec('java',['-version']);
       const javaHome=process.env.DEMO_JAVA_HOME || (existsSync('C:/Program Files/Java/jdk-21') ? 'C:/Program Files/Java/jdk-21' : process.env.JAVA_HOME);
-      const env={...demoEnv,FIREBASE_DEMO_CLI:cli,JAVA_HOME:javaHome,Path:(javaHome?resolve(javaHome,'bin')+';':'')+(process.env.Path||process.env.PATH)};
+      const env = {
+  ...demoEnv,
+  FIREBASE_DEMO_CLI: cli,
+  JAVA_HOME: javaHome
+};
+
+const originalPath =
+  process.env.Path || process.env.PATH || '';
+
+for (const key of Object.keys(env)) {
+  if (key.toLowerCase() === 'path') {
+    delete env[key];
+  }
+}
+
+env.PATH = [
+  resolve(javaHome, 'bin'),
+  ...originalPath.split(';').filter(
+    p => !/jdk-17|Oracle\\Java\\javapath/i.test(p)
+  )
+].join(';');
+
+console.log('Firebase JAVA_HOME:', env.JAVA_HOME);
+console.log('Firebase Java PATH:', env.PATH.split(';')[0]);
       const previousState=await readState();
       if(previousState.starter && Date.now()-previousState.startedAt<300000) {
         let alive=false;
@@ -112,7 +135,7 @@ try {
       const key=randomBytes(32).toString('hex');
       await writeFile(stateFile,JSON.stringify({key,project,starter:process.pid,startedAt:Date.now()}));
       const log=await open(resolve(runtime,'services.log'),'a');
-      const args=[cli,'emulators:exec','--only','auth,firestore','--project',project,'--config',configFile,'--non-interactive'];
+      const args=[cli,'emulators:exec','--only','auth,firestore','--ui','--project',project,'--config',configFile,'--non-interactive'];
       try {
         const latest=JSON.parse(await readFile(resolve(runtime,'latest.json'),'utf8'));
         if(existsSync(resolve(latest.path,'firebase-export-metadata.json'))) {
@@ -146,6 +169,21 @@ try {
     await check();
     console.log('DEMO STARTED. Browser collaborator http://127.0.0.1:'+ports.web);
   }else if(action==='check')await check();
+  else if(action==='restart') {
+    if(!(await managed('/status')).ok)throw Error('Managed demo must be running before restart.');
+    const saved=await managed('/stop','POST');
+    if(!saved.ok)throw Error(await saved.text());
+    console.log(await saved.text());
+    await waitShutdown();
+    const latest=JSON.parse(await readFile(resolve(runtime,'latest.json'),'utf8'));
+    const manifest=JSON.parse(await readFile(resolve(latest.path,'firebase-export-metadata.json'),'utf8'));
+    if(!manifest.auth || !manifest.firestore)throw Error('Incomplete restart snapshot; services remain stopped.');
+    await new Promise((done,reject)=>{
+      const child=spawn(process.execPath,[resolve(root,'scripts/demo/launch.mjs'),'services'],{cwd:root,env:process.env,windowsHide:true,stdio:'inherit'});
+      child.once('error',reject);
+      child.once('exit',code=>code===0?done():reject(Error('Managed restart failed: '+code)));
+    });
+  }
   else if(action==='stop') {
     let status;
     try{status=await managed('/status');}catch{}

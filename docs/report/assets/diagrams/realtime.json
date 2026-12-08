@@ -2,7 +2,7 @@
   "title": "Real-time Multi-user Synchronization",
   "nodes": [
     "LDPlayer account A",
-    "Browser account B",
+    "LDPlayer accounts B / C",
     "Socket.IO authorized rooms",
     "Express business service",
     "Firestore transaction",

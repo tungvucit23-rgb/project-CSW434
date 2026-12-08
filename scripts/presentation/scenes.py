@@ -5,7 +5,11 @@ from android import OUTPUT
 
 def dismiss(device):
  tree=device.tree()
- if device.find('Đóng thông báo',tree) is not None:device.tap('Đóng thông báo',scrolls=0)
+ if device.find('Đóng thông báo',tree) is not None:
+  try:device.tap('Đóng thông báo',scrolls=0)
+  except RuntimeError:
+   # A transient success toast can expire between inspection and tap.
+   if device.find('Đóng thông báo',device.tree())is not None:raise
 
 def login(e,i,d):
  d.initial_screen()
@@ -118,7 +122,7 @@ def scene04(e):
 
 def scene05(e):
  c=e.state['context'];gid=c['groupId'];d=e.devices[0]
- if not c.get('discoveryEvidence'):
+ if not c.get('discoveryEvidence')or(c['discoveryEvidence'].get('source')in['GEMINI','OPENAI']and not c['discoveryEvidence'].get('audit')):
   prior_audits=set(c.setdefault('discoveryAuditBaseline',[a['id']for a in e.data('ai',gid)]));e.save()
   d.navigate('recommendations',group=gid,id='city:dalat')
   if not c.get('discoveryDispatched'):
@@ -139,6 +143,9 @@ def scene05(e):
    result=valid[-1];ids=[r['placeId']for r in result['recommendations']]
    assert all(pid in c['places']for pid in ids),'AI discovery returned an unknown destination'
    displayed=[pid for pid in ids if c['places'][pid]['name']in text]
+   if not displayed:
+    d.tap(c['places'][ids[0]]['name'],scrolls=30)
+    text=d.texts();displayed=[pid for pid in ids if c['places'][pid]['name']in text]
    assert displayed,'No model-ranked destination is visible in the native result'
    c['discoveryEvidence'].update(audit=result,modelDestinationIds=ids,visibleModelDestinationIds=displayed)
   d.screenshot('05-discovery');e.save()
@@ -146,8 +153,9 @@ def scene05(e):
  # On scene retry adopt committed proposals created by this run, never blindly generate again.
  for p in sorted(existing,key=lambda p:p['version']):
   if p['kind']=='INITIAL'and p['id']not in recorded:recorded.append(p['id'])
- for attempt in range(len(recorded),2):
-  picks=['dalat-01','dalat-03']if attempt==0 else(['dalat-04']if'dalat-04'in c['wishlistIds']else['dalat-03'])
+ alternatives=c.get('richAlternatives')
+ for attempt in range(len(recorded),len(alternatives)if alternatives else 2):
+  picks=alternatives[attempt]['placeIds']if alternatives else(['dalat-01','dalat-03']if attempt==0 else(['dalat-04']if'dalat-04'in c['wishlistIds']else['dalat-03']))
   before={p['id']for p in e.detail()['plans']}
   d.navigate('aiSetup',group=gid,id=','.join(picks))
   def generated():
@@ -161,6 +169,11 @@ def scene05(e):
   d.wait_text('screen-itineraryMap',100,False);d.screenshot('05-proposal-'+str(attempt))
  candidates=[e.api('/plans/'+pid)for pid in recorded]
  assert len(candidates)>=2 and all(p['items']for p in candidates),'Two feasible alternatives required'
+ if alternatives:
+  assert len(candidates)==3,'Three rich alternatives required'
+  signatures={tuple(sorted(x['placeId']for x in p['items']))for p in candidates}
+  assert len(signatures)==3,'Rich alternatives must have distinct destination sets'
+  c['richProposalComparison']=[{'label':a['label'],'planId':p['id'],'stopCount':len(p['items']),'placeIds':[x['placeId']for x in p['items']]}for a,p in zip(alternatives,candidates)]
  selected=next((p for p in reversed(candidates)if p['status']=='VOTING'and any(c['places'][x['placeId']]['environment']=='OUTDOOR'for x in p['items'])),None)
  # A valid model may omit outdoor candidates. Request one distinct, explicit outdoor
  # alternative for the labelled rain scene, at most once; never edit the model output.
@@ -269,7 +282,7 @@ def scene09(e):
  doc=saved()
  if doc['revision']<2:
   d.navigate('personal',group=c['groupId']);d.tap(name+' · '+doc['tripDate'],scrolls=20)
-  extra='dalat-04';d.input('Tìm điểm để thêm',c['places'][extra]['name']);d.tap('+ '+c['places'][extra]['name'],scrolls=30)
+  extra='dalat-04';d.input('Tìm điểm để thêm',c['places'][extra]['name']);d.tap('+ '+c['places'][extra]['name'],scrolls=45)
   # The first downward move swaps two actual destination rows before the revision-checked save.
   d.command('shell','input','keyevent','KEYCODE_PAGE_UP')
   for _ in range(5):d.swipe('up')

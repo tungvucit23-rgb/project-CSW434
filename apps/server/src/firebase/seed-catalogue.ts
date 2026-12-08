@@ -50,7 +50,9 @@ export async function seedCatalogue(
       return;
     }
     const doc = placeRowToDoc(p, now);
-    writes.push([placeRefs[i], doc]);
+    // Verified operator enrichment is separate from the refreshable OSM seed fields.
+    const visitorInfoOverride=existing.exists?existing.get('visitorInfoOverride'):undefined;
+    writes.push([placeRefs[i], {...doc,...(visitorInfoOverride?{visitorInfoOverride}:{})}]);
     report.places.written++;
     report.totalByCity[p.city_id] = (report.totalByCity[p.city_id] || 0) + 1;
     if (doc.catalogVisible)

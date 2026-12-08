@@ -10,7 +10,7 @@ const {
   aggregateWeather,
   PROVIDERS,
 } = await import("../src/weather.js");
-const { buildInput, validateOutput, hasUnsupportedNumber, WEATHER_REASONS } =
+const { buildInput, validateOutput, modelOutputSchema, hasUnsupportedNumber, WEATHER_REASONS } =
   await import("../src/planner.js");
 const { Database } = await import("../src/db.js");
 const { sameConstraints, verifyForecasts } = await import("../src/services.js");
@@ -176,6 +176,16 @@ test("valid indoor schedule passes without confusing không with khô", () => {
   const checked = validateOutput(output(), input());
   assert.equal(checked.items[0].costVnd, 50000);
   assert.equal(checked.items[0].travelMin, 0);
+});
+test('model schema prevents weather prose while time repair retains exact constraints',()=>{
+  const facts=input(),schema=modelOutputSchema(facts) as any;
+  assert.deepEqual(schema.properties.items.items.properties.placeId.enum,['inside','outside']);
+  assert.deepEqual(schema.properties.items.items.properties.reason.enum,['Phù hợp khung giờ và thời lượng tham quan.']);
+  const invalid=output();invalid.items[0].endMinute=730;
+  assert.throws(()=>validateOutput(invalid,facts),(error:any)=>{
+    const detail=JSON.parse(error.message.slice('TIME_CONSTRAINT:'.length));
+    return detail.placeId==='inside'&&detail.requiredDuration===60&&detail.receivedEnd===730&&Array.isArray(detail.openingWindows);
+  });
 });
 test("invented places, duplicate IDs, unsupported numeric prose and invalid times are rejected", () => {
   const invented = output();

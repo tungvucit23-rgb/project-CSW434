@@ -12,6 +12,9 @@ class Engine:
   self.lock=threading.RLock();self.worker=None;self.stopped=False;self.paused=False;self.started=None;self.deadline=None
   self.tokens={};self.api_latencies=[];self.run_number=0
   self.scenarios=json.loads((ROOT/'scripts/presentation/scenarios.json').read_text(encoding='utf8'))
+  if os.environ.get('DEMO_DATASET')=='DEMO_RICH':
+   self.scenarios[2].update(title='Prepared Three-Member Group Workspace',devices='Three members inspect their prepared group and saved preferences',sequential=['Inspect prepared group membership','Verify each member preference set'],parallel=[],expectedUI='Same prepared group on three handsets; no claim of live group creation')
+   self.scenarios[4]['title']='AI Discovery & Three Proposals'
   path=OUTPUT/'checkpoint.json'
   self.state=json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else {'mode':'PRESENTER','status':'IDLE','current':0,'scenes':{},'context':{},'events':[],'devices':[],'targetSeconds':420}
   if self.state['status'] in ['RUNNING','PREPARING']:self.state['status']='PAUSED';self.paused=True
@@ -149,8 +152,11 @@ class Engine:
  def trip_date(self):return (datetime.now(timezone(timedelta(hours=7)))+timedelta(days=1)).date().isoformat()
  def run(self,start=None):
   from scenes import HANDLERS
+  if os.environ.get('DEMO_DATASET')=='DEMO_RICH':
+   from rich_scenes import HANDLERS
   self.stopped=False;self.started=time.monotonic();self.state['workerStartedAt']=datetime.now(timezone.utc).isoformat()
   if not self.state.get('rehearsalStartedAt'):
+   self.state.pop('completedAt',None);self.state.pop('nativeWallSeconds',None)
    self.api_latencies.clear()
    for device in self.devices:device.calls.clear()
    self.state['rehearsalStartedAt']=datetime.now(timezone.utc).isoformat()
@@ -168,7 +174,7 @@ class Engine:
     HANDLERS[index](self)
     self.capture(sid)
     seeded=self.state['context'].get('seeded')and index in [2,3]
-    entry=self.state['scenes'][sid];entry.update(status='SKIPPED'if seeded else'FALLBACK'if index==4 and self.state['context'].get('realAiStatus')!='REAL_AI_VERIFIED'else'PASS',elapsedSeconds=round(time.monotonic()-began,2),completedAt=datetime.now(timezone.utc).isoformat())
+    entry=self.state['scenes'][sid];entry.update(status='SKIPPED'if seeded else'FALLBACK'if index==4 and(self.state['context'].get('realAiStatus')!='REAL_AI_VERIFIED'or self.state['context'].get('aiAlternativesStatus')=='MIXED_SOURCES')else'PASS',elapsedSeconds=round(time.monotonic()-began,2),completedAt=datetime.now(timezone.utc).isoformat())
     if index==4:entry['realAiStatus']=self.state['context'].get('realAiStatus','REAL_AI_BLOCKED')
     if seeded:entry['reason']='Quick seed verified; live creation/contribution not executed'
     self.state['current']=index+1;self.save();self.event('Controller',entry['status']+' '+sid)
@@ -180,6 +186,7 @@ class Engine:
     end=time.monotonic()+hold
     while time.monotonic()<end:self.gate();time.sleep(.15)
    self.state['status']='COMPLETE'if self.state['current']==10 else 'READY'
+   if self.state['status']=='COMPLETE':self.state['completedAt']=datetime.now(timezone.utc).isoformat()
   except Stopped:
    self.state['status']='STOPPED';self.event('Controller','Automation stopped; no backend or emulator shutdown','WARN')
   except Exception as error:
@@ -204,7 +211,9 @@ class Engine:
   report['realAiStatus']=real_ai
   report['firebasePerformanceMonitoring']='UNVERIFIED; controller timings are separate measurements'
   report['lastWorkerSeconds']=self.state.get('lastRunSeconds')
-  report['wallSeconds']=round((datetime.now(timezone.utc)-datetime.fromisoformat(self.state['rehearsalStartedAt'])).total_seconds(),2)if self.state.get('rehearsalStartedAt')else None
+  completed=self.state.get('completedAt')if self.state['status']=='COMPLETE'else None
+  end=datetime.fromisoformat(completed)if completed else datetime.now(timezone.utc)
+  report['wallSeconds']=self.state.get('nativeWallSeconds')if self.state['status']=='COMPLETE'and self.state.get('nativeWallSeconds')is not None else(round((end-datetime.fromisoformat(self.state['rehearsalStartedAt'])).total_seconds(),2)if self.state.get('rehearsalStartedAt')else None)
   report['acceptanceScope']='THREE_DEVICE'if len(self.devices)==3 else'FIVE_DEVICE'
   report['threeDeviceConclusion']='3-DEVICE DEMO READY'if len(self.devices)==3 and accepted else'NOT READY'
   report['fiveDeviceConclusion']=report['conclusion']if len(self.devices)==5 else'OUT_OF_SCOPE'
@@ -282,6 +291,7 @@ class Engine:
   if preview:context['previewGroupId']=preview
   self.state.update(current=0,scenes={},context=context,status='RESETTING',mode='PRESENTER',targetSeconds=420,executionSeconds=0,runtimeErrorCount=0)
   self.state.pop('rehearsalStartedAt',None)
+  self.state.pop('completedAt',None);self.state.pop('nativeWallSeconds',None)
   def initial_screen(i,d):
    tree=d.initial_screen()
    if d.find('screen-login',tree)is not None:d.info['screen']='login'

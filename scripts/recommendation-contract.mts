@@ -25,6 +25,7 @@ const mock = createServer(async (req, res) => {
 });
 mock.listen(0, '127.0.0.1'); await once(mock, 'listening');
 const address = mock.address(); assert.ok(address && typeof address !== 'string');
+process.env.AI_PROVIDER = 'OPENAI';
 process.env.OPENAI_API_KEY = 'mock-only-no-real-key'; process.env.OPENAI_BASE_URL = `http://127.0.0.1:${address.port}/v1`;
 process.env.PGLITE_DATA_DIR = ':memory:'; process.env.DATABASE_URL = ''; process.env.ALLOW_DEMO = 'true'; process.env.SEED_DEMO = 'true';
 const { db } = await import('../apps/server/src/db.js');
